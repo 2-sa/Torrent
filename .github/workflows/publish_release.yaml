@@ -1,0 +1,26 @@
+name: Publish Windows Release
+
+on:
+  push:
+    tags:
+      - 'v*-modern-ui*'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows installer artifact and publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/artifacts/17853934704/zip > qBittorrent-ModernUI-Windows-x64-setup.exe
+          ls -lh qBittorrent-ModernUI-Windows-x64-setup.exe
+          gh release create "${{ github.ref_name }}" qBittorrent-ModernUI-Windows-x64-setup.exe \
+            --repo "${{ github.repository }}" \
+            --prerelease \
+            --title "qBittorrent Modern Dark UI — Windows x64 Preview" \
+            --notes "نسخة تجريبية للواجهة الداكنة الحديثة (Windows 64-bit، مبنية على Qt 6.12.1 وlibtorrent 2.0.16)."
