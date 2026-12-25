@@ -36,6 +36,8 @@
 #include "base/settingvalue.h"
 #include "guiapplicationcomponent.h"
 
+class QCheckBox;
+class QComboBox;
 class QListWidgetItem;
 
 class AdvancedSettings;
@@ -152,6 +154,7 @@ private:
     void initializeLanguageCombo();
     void initializeStyleCombo();
     void initializeColorSchemeOptions();
+    void setupModernAppearanceControls();
     QString getLocale() const;
     bool isSplashScreenDisabled() const;
 #ifdef Q_OS_WIN
@@ -207,6 +210,9 @@ private:
     SettingValue<int> m_storeLastViewedPage;
 
     QPushButton *m_applyButton = nullptr;
+    QCheckBox *m_checkModernTheme = nullptr;
+    QComboBox *m_comboModernAccent = nullptr;
+    QComboBox *m_comboRowDensity = nullptr;
 
     AdvancedSettings *m_advancedSettings = nullptr;
 

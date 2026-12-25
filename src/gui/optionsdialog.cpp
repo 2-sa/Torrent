@@ -35,13 +35,17 @@
 #include <limits>
 
 #include <QApplication>
+#include <QCheckBox>
 #include <QClipboard>
 #include <QDebug>
 #include <QDesktopServices>
 #include <QDialogButtonBox>
 #include <QEvent>
 #include <QFileDialog>
+#include <QFormLayout>
+#include <QGroupBox>
 #include <QMessageBox>
+#include <QPixmap>
 #include <QStyleFactory>
 #include <QSystemTrayIcon>
 
@@ -75,6 +79,7 @@
 #include "banlistoptionsdialog.h"
 #include "interfaces/iguiapplication.h"
 #include "ipsubnetwhitelistoptionsdialog.h"
+#include "moderntheme.h"
 #include "rss/automatedrssdownloader.h"
 #include "ui_optionsdialog.h"
 #include "uithemedialog.h"
@@ -191,17 +196,34 @@ OptionsDialog::OptionsDialog(IGUIApplication *app, QWidget *parent)
 #endif
     m_ui->tabSelection->item(TAB_ADVANCED)->setIcon(UIThemeManager::instance()->getIcon(u"preferences-advanced"_s, u"preferences-other"_s));
 
-    // set uniform size for all icons
-    int maxHeight = -1;
-    for (int i = 0; i < m_ui->tabSelection->count(); ++i)
-        maxHeight = std::max(maxHeight, m_ui->tabSelection->visualItemRect(m_ui->tabSelection->item(i)).size().height());
-    for (int i = 0; i < m_ui->tabSelection->count(); ++i)
+    if (UIThemeManager::instance()->isModernThemeActive())
     {
-        const QSize size(std::numeric_limits<int>::max(), static_cast<int>(maxHeight * 1.2));
-        m_ui->tabSelection->item(i)->setSizeHint(size);
+        m_ui->tabSelection->setViewMode(QListView::ListMode);
+        m_ui->tabSelection->setIconSize(QSize(16, 16));
+        m_ui->tabSelection->setSpacing(2);
+        m_ui->tabSelection->setMinimumWidth(176);
+        m_ui->tabSelection->setMaximumWidth(220);
+        for (int i = 0; i < m_ui->tabSelection->count(); ++i)
+            m_ui->tabSelection->item(i)->setSizeHint(QSize(160, 34));
+
+        ModernTheme::applyWindowTitleBarTheme(this, UIThemeManager::instance()->isModernDarkMode());
+    }
+    else
+    {
+        // set uniform size for all icons
+        int maxHeight = -1;
+        for (int i = 0; i < m_ui->tabSelection->count(); ++i)
+            maxHeight = std::max(maxHeight, m_ui->tabSelection->visualItemRect(m_ui->tabSelection->item(i)).size().height());
+        for (int i = 0; i < m_ui->tabSelection->count(); ++i)
+        {
+            const QSize size(std::numeric_limits<int>::max(), static_cast<int>(maxHeight * 1.2));
+            m_ui->tabSelection->item(i)->setSizeHint(size);
+        }
     }
 
     connect(m_ui->tabSelection, &QListWidget::currentItemChanged, this, &ThisType::changePage);
+
+    setupModernAppearanceControls();
 
     // Load options
     loadBehaviorTabOptions();
@@ -493,6 +515,15 @@ void OptionsDialog::saveBehaviorTabOptions() const
     pref->setStyle(m_ui->comboStyle->currentData().toString());
 
     UIThemeManager::instance()->setColorScheme(m_ui->comboColorScheme->currentData().value<ColorScheme>());
+
+    if (m_checkModernTheme && m_comboModernAccent && m_comboRowDensity)
+    {
+        auto *themeMgr = UIThemeManager::instance();
+        themeMgr->setModernThemeEnabled(m_checkModernTheme->isChecked());
+        themeMgr->setModernAccentId(m_comboModernAccent->currentData().toString());
+        themeMgr->setCompactRowDensity(m_comboRowDensity->currentData().toBool());
+        themeMgr->reapplyModernTheme();
+    }
 
 #if (defined(Q_OS_UNIX) && !defined(Q_OS_MACOS))
     pref->useSystemIcons(m_ui->checkUseSystemIcon->isChecked());
@@ -2307,3 +2338,59 @@ void OptionsDialog::on_IPSubnetWhitelistButton_clicked()
     connect(dialog, &QDialog::accepted, this, &OptionsDialog::enableApplyButton);
     dialog->open();
 }
+
+void OptionsDialog::setupModernAppearanceControls()
+{
+    QWidget *interfaceContainer = m_ui->checkUseCustomTheme ? m_ui->checkUseCustomTheme->parentWidget() : nullptr;
+    auto *interfaceLayout = interfaceContainer ? qobject_cast<QVBoxLayout *>(interfaceContainer->layout()) : nullptr;
+    if (!interfaceLayout)
+        return;
+
+    auto *modernGroup = new QGroupBox(tr("Modern Appearance"), interfaceContainer);
+    auto *formLayout = new QFormLayout(modernGroup);
+
+    m_checkModernTheme = new QCheckBox(tr("Use built-in Modern UI theme (restart for shell layout changes)"), modernGroup);
+    m_comboModernAccent = new QComboBox(modernGroup);
+    m_comboRowDensity = new QComboBox(modernGroup);
+
+    for (const ModernTheme::AccentSpec &accent : ModernTheme::accents())
+    {
+        QPixmap swatch(12, 12);
+        swatch.fill(accent.base);
+        m_comboModernAccent->addItem(QIcon(swatch), accent.name, accent.id);
+    }
+
+    m_comboRowDensity->addItem(tr("Comfortable"), false);
+    m_comboRowDensity->addItem(tr("Compact"), true);
+
+    const auto *themeMgr = UIThemeManager::instance();
+    m_checkModernTheme->setChecked(themeMgr->isModernThemeEnabled());
+    if (const int idx = m_comboModernAccent->findData(themeMgr->modernAccentId()); idx >= 0)
+        m_comboModernAccent->setCurrentIndex(idx);
+    m_comboRowDensity->setCurrentIndex(themeMgr->isCompactRowDensity() ? 1 : 0);
+
+    const auto updateEnabledState = [this]()
+    {
+        const bool enabled = m_checkModernTheme->isChecked() && !m_ui->checkUseCustomTheme->isChecked();
+        m_comboModernAccent->setEnabled(enabled);
+        m_comboRowDensity->setEnabled(enabled);
+    };
+    updateEnabledState();
+
+    connect(m_checkModernTheme, &QAbstractButton::toggled, this, &ThisType::enableApplyButton);
+    connect(m_checkModernTheme, &QAbstractButton::toggled, this, updateEnabledState);
+    connect(m_ui->checkUseCustomTheme, &QGroupBox::toggled, this, updateEnabledState);
+    connect(m_comboModernAccent, qComboBoxCurrentIndexChanged, this, &ThisType::enableApplyButton);
+    connect(m_comboRowDensity, qComboBoxCurrentIndexChanged, this, &ThisType::enableApplyButton);
+
+    formLayout->addRow(m_checkModernTheme);
+    formLayout->addRow(tr("Accent color:"), m_comboModernAccent);
+    formLayout->addRow(tr("Transfer list density:"), m_comboRowDensity);
+
+    const int insertIdx = interfaceLayout->indexOf(m_ui->checkUseCustomTheme);
+    if (insertIdx >= 0)
+        interfaceLayout->insertWidget(insertIdx, modernGroup);
+    else
+        interfaceLayout->addWidget(modernGroup);
+}
+

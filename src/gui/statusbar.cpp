@@ -47,9 +47,17 @@ namespace
     {
         auto *separator = new QFrame(parent);
         separator->setFrameStyle(QFrame::VLine);
+        if (UIThemeManager::instance()->isModernThemeActive())
+        {
+            separator->setFrameShadow(QFrame::Plain);
+            separator->setFixedWidth(1);
+        }
+        else
+        {
 #ifndef Q_OS_MACOS
-        separator->setFrameShadow(QFrame::Raised);
+            separator->setFrameShadow(QFrame::Raised);
 #endif
+        }
         return separator;
     }
 
@@ -59,8 +67,15 @@ namespace
         button->setCursor(Qt::PointingHandCursor);
         button->setFlat(true);
         button->setFocusPolicy(Qt::NoFocus);
-        button->setMinimumWidth(200);
-        button->setStyleSheet(u"text-align: left;"_s);
+        if (UIThemeManager::instance()->isModernThemeActive())
+        {
+            button->setMinimumWidth(160);
+        }
+        else
+        {
+            button->setMinimumWidth(200);
+            button->setStyleSheet(u"text-align: left;"_s);
+        }
         return button;
     }
 }
@@ -68,13 +83,22 @@ namespace
 StatusBar::StatusBar(QWidget *parent)
     : QStatusBar(parent)
 {
-    QString styleSheet = u"QWidget { margin: 0; }"_s;
+    if (UIThemeManager::instance()->isModernThemeActive())
+    {
 #ifndef Q_OS_MACOS
-    // Redefining global stylesheet breaks certain elements on mac like tabs.
-    // Qt checks whether the stylesheet class inherits("QMacStyle") and this becomes false.
-    styleSheet += u"QStatusBar::item { border-width: 0; }";
+        setStyleSheet(u"QStatusBar::item { border: none; }"_s);
 #endif
-    setStyleSheet(styleSheet);
+    }
+    else
+    {
+        QString styleSheet = u"QWidget { margin: 0; }"_s;
+#ifndef Q_OS_MACOS
+        // Redefining global stylesheet breaks certain elements on mac like tabs.
+        // Qt checks whether the stylesheet class inherits("QMacStyle") and this becomes false.
+        styleSheet += u"QStatusBar::item { border-width: 0; }";
+#endif
+        setStyleSheet(styleSheet);
+    }
 
     const auto *session = BitTorrent::Session::instance();
     connect(session, &BitTorrent::Session::speedLimitModeChanged, this, &StatusBar::updateAltSpeedsBtn);
