@@ -54,3 +54,12 @@ foreach(testFile ${testFiles})
 
     add_dependencies(check "${testFilename}")
 endforeach()
+
+if (GUI)
+    find_package(Qt6 REQUIRED COMPONENTS Widgets)
+    add_executable(testmoderntheme testmoderntheme.cpp)
+    target_link_libraries(testmoderntheme PRIVATE Qt::Test Qt::Widgets qbt_base qbt_gui)
+    add_test(NAME testmoderntheme COMMAND testmoderntheme)
+    set_tests_properties(testmoderntheme PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+    add_dependencies(check testmoderntheme)
+endif()

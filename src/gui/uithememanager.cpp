@@ -41,6 +41,7 @@
 #include "base/path.h"
 #include "base/profile.h"
 #include "base/preferences.h"
+#include "moderntheme.h"
 #include "uithemecommon.h"
 
 #ifdef Q_OS_WIN
@@ -82,6 +83,9 @@ UIThemeManager::UIThemeManager()
     : m_useCustomTheme {Preferences::instance()->useCustomUITheme()}
     , m_colorSchemeSetting {u"Appearance/ColorScheme"_s}
     , m_trayIconStyleSetting {u"Appearance/TrayIconStyle"_s}
+    , m_modernThemeEnabledSetting {u"Appearance/ModernThemeEnabled"_s}
+    , m_modernAccentSetting {u"Appearance/ModernAccent"_s}
+    , m_compactRowDensitySetting {u"Appearance/CompactRowDensity"_s}
 #if (defined(Q_OS_UNIX) && !defined(Q_OS_MACOS))
     , m_useSystemIcons {Preferences::instance()->useSystemIcons()}
 #endif
@@ -94,6 +98,10 @@ UIThemeManager::UIThemeManager()
     {
         if (!QApplication::setStyle(styleName))
             LogMsg(tr("Set app style failed. Unknown style: \"%1\"").arg(styleName), Log::WARNING);
+    }
+    else if (isModernThemeActive())
+    {
+        QApplication::setStyle(u"Fusion"_s);
     }
 
     applyColorScheme();
@@ -124,6 +132,10 @@ UIThemeManager::UIThemeManager()
     {
         applyPalette();
         applyStyleSheet();
+    }
+    else if (isModernThemeActive())
+    {
+        applyModernTheme();
     }
 }
 
@@ -175,6 +187,97 @@ void UIThemeManager::setTrayIconStyle(const TrayIconStyle value)
     m_trayIconStyleSetting = value;
 }
 
+bool UIThemeManager::isModernThemeEnabled() const
+{
+    return m_modernThemeEnabledSetting.get(true);
+}
+
+void UIThemeManager::setModernThemeEnabled(const bool value)
+{
+    if (value == isModernThemeEnabled())
+        return;
+
+    m_modernThemeEnabledSetting = value;
+}
+
+bool UIThemeManager::isModernThemeActive() const
+{
+    return (!m_useCustomTheme && isModernThemeEnabled());
+}
+
+bool UIThemeManager::isModernDarkMode() const
+{
+    switch (colorScheme())
+    {
+    case ColorScheme::Light:
+        return false;
+    case ColorScheme::Dark:
+    case ColorScheme::System:
+    default:
+        return true;
+    }
+}
+
+QString UIThemeManager::modernAccentId() const
+{
+    return m_modernAccentSetting.get(u"blurple"_s);
+}
+
+void UIThemeManager::setModernAccentId(const QString &value)
+{
+    if (value == modernAccentId())
+        return;
+
+    m_modernAccentSetting = value;
+}
+
+bool UIThemeManager::isCompactRowDensity() const
+{
+    return m_compactRowDensitySetting.get(false);
+}
+
+void UIThemeManager::setCompactRowDensity(const bool value)
+{
+    if (value == isCompactRowDensity())
+        return;
+
+    m_compactRowDensitySetting = value;
+}
+
+void UIThemeManager::applyModernTheme()
+{
+    const bool dark = isModernDarkMode();
+    const ModernTheme::AccentSpec accent = ModernTheme::accentById(modernAccentId());
+
+    qApp->setPalette(ModernTheme::buildPalette(dark, accent));
+    qApp->setStyleSheet(ModernTheme::buildStyleSheet(dark, accent, isCompactRowDensity()));
+
+    for (QWidget *topLevel : QApplication::topLevelWidgets())
+        ModernTheme::applyWindowTitleBarTheme(topLevel, dark);
+}
+
+void UIThemeManager::reapplyModernTheme()
+{
+    if (m_useCustomTheme)
+        return;
+
+    if (isModernThemeActive())
+    {
+        if (Preferences::instance()->getStyle().compare(u"system", Qt::CaseInsensitive) == 0)
+            QApplication::setStyle(u"Fusion"_s);
+        applyColorScheme();
+        applyModernTheme();
+    }
+    else
+    {
+        applyColorScheme();
+        qApp->setStyleSheet({});
+        qApp->setPalette(QApplication::style()->standardPalette());
+    }
+
+    emit themeChanged();
+}
+
 void UIThemeManager::applyStyleSheet() const
 {
     qApp->setStyleSheet(QString::fromUtf8(m_themeSource->readStyleSheet()));
@@ -182,10 +285,14 @@ void UIThemeManager::applyStyleSheet() const
 
 void UIThemeManager::onColorSchemeChanged()
 {
+    if (isModernThemeActive())
+        applyModernTheme();
+
     emit themeChanged();
 
     // workaround to refresh styled controls once color scheme is changed
-    QApplication::setStyle(QApplication::style()->name());
+    if (!isModernThemeActive())
+        QApplication::setStyle(QApplication::style()->name());
 }
 
 QIcon UIThemeManager::getIcon(const QString &iconId, [[maybe_unused]] const QString &fallback, const ColorMode colorMode) const

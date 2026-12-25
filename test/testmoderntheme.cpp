@@ -1,0 +1,108 @@
+/*
+ * Bittorrent Client using Qt and libtorrent.
+ * Copyright (C) 2026  qBittorrent Contributors
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation; either version 2
+ * of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+ */
+
+#include <QImage>
+#include <QPainter>
+#include <QTest>
+
+#include "gui/moderntheme.h"
+
+using namespace Qt::Literals::StringLiterals;
+
+class TestModernTheme final : public QObject
+{
+    Q_OBJECT
+    Q_DISABLE_COPY_MOVE(TestModernTheme)
+
+public:
+    TestModernTheme() = default;
+
+private slots:
+    void testAccentsAndFallback() const
+    {
+        const auto list = ModernTheme::accents();
+        QCOMPARE(list.size(), 5);
+        QCOMPARE(list.first().id, u"blurple"_s);
+        QCOMPARE(list.first().base, QColor(0x58, 0x65, 0xF2));
+
+        const auto emerald = ModernTheme::accentById(u"emerald"_s);
+        QCOMPARE(emerald.id, u"emerald"_s);
+        QCOMPARE(emerald.base, QColor(0x10, 0xB9, 0x81));
+
+        const auto fallback = ModernTheme::accentById(u"nonexistent-accent"_s);
+        QCOMPARE(fallback.id, u"blurple"_s);
+        QCOMPARE(fallback.base, QColor(0x58, 0x65, 0xF2));
+    }
+
+    void testDarkAndLightPalettes() const
+    {
+        const auto accent = ModernTheme::accentById(u"blurple"_s);
+
+        const QPalette darkPal = ModernTheme::buildPalette(true, accent);
+        QCOMPARE(darkPal.color(QPalette::Base), QColor(0x1A, 0x1B, 0x20));
+        QCOMPARE(darkPal.color(QPalette::Window), QColor(0x14, 0x15, 0x19));
+        QCOMPARE(darkPal.color(QPalette::Text), QColor(0xF4, 0xF4, 0xF5));
+        QVERIFY(darkPal.color(QPalette::Base).lightness() < 127);
+
+        const QPalette lightPal = ModernTheme::buildPalette(false, accent);
+        QCOMPARE(lightPal.color(QPalette::Base), QColor(0xFF, 0xFF, 0xFF));
+        QVERIFY(lightPal.color(QPalette::Base).lightness() > 200);
+    }
+
+    void testStyleSheetSubstitutesAllTokens() const
+    {
+        const auto accent = ModernTheme::accentById(u"steel"_s);
+        const QString qss = ModernTheme::buildStyleSheet(true, accent, false);
+
+        QVERIFY(!qss.isEmpty());
+        QVERIFY(qss.contains(u"#0e0f12"_s, Qt::CaseInsensitive));
+        QVERIFY(qss.contains(u"#141519"_s, Qt::CaseInsensitive));
+        QVERIFY(qss.contains(u"#1a1b20"_s, Qt::CaseInsensitive));
+        QVERIFY(qss.contains(u"#3b82f6"_s, Qt::CaseInsensitive));
+        QVERIFY(!qss.contains(u"@PLANE"_s));
+        QVERIFY(!qss.contains(u"@ACCENT"_s));
+        QVERIFY(!qss.contains(u"@TEXT"_s));
+        QVERIFY(!qss.contains(u"@ROW_PAD@"_s));
+    }
+
+    void testAllNineMonochromeIconsLoad() const
+    {
+        const QStringList iconNames = {
+            u"transfers"_s, u"search"_s, u"rss"_s, u"log"_s, u"settings"_s,
+            u"menu"_s, u"plus"_s, u"inspector"_s, u"close"_s
+        };
+
+        for (const QString &name : iconNames)
+        {
+            const QIcon icon = ModernTheme::tintedIcon(name, QColor(0xF4, 0xF4, 0xF5), 18, false);
+            QVERIFY2(!icon.isNull(), qPrintable(u"Icon failed to load: "_s + name));
+            const QPixmap pm = icon.pixmap(18, 18);
+            QVERIFY2(!pm.isNull(), qPrintable(u"Pixmap null for: "_s + name));
+        }
+
+        const QIcon mirrored = ModernTheme::tintedIcon(u"inspector"_s, QColor(0xF4, 0xF4, 0xF5), 18, true);
+        QVERIFY(!mirrored.isNull());
+
+        const QIcon brand = ModernTheme::brandMarkIcon(ModernTheme::accentById(u"blurple"_s), true, 20);
+        QVERIFY(!brand.isNull());
+    }
+};
+
+QTEST_MAIN(TestModernTheme)
+#include "testmoderntheme.moc"

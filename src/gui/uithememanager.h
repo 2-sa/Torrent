@@ -58,6 +58,16 @@ public:
     TrayIconStyle trayIconStyle() const;
     void setTrayIconStyle(TrayIconStyle value);
 
+    bool isModernThemeEnabled() const;
+    void setModernThemeEnabled(bool value);
+    bool isModernThemeActive() const;
+    bool isModernDarkMode() const;
+    QString modernAccentId() const;
+    void setModernAccentId(const QString &value);
+    bool isCompactRowDensity() const;
+    void setCompactRowDensity(bool value);
+    void reapplyModernTheme();
+
     QIcon getIcon(const QString &iconId, const QString &fallback = {}) const;
     QIcon getSystrayIcon() const;
     QIcon getFlagIcon(const QString &countryIsoCode) const;
@@ -80,6 +90,7 @@ private:
     void onColorSchemeChanged();
 
     void applyColorScheme() const;
+    void applyModernTheme();
 
     QIcon getIcon(const QString &iconId, const QString &fallback, ColorMode colorMode) const;
 
@@ -87,6 +98,9 @@ private:
     const bool m_useCustomTheme;
     SettingValue<ColorScheme> m_colorSchemeSetting;
     SettingValue<TrayIconStyle> m_trayIconStyleSetting;
+    SettingValue<bool> m_modernThemeEnabledSetting;
+    SettingValue<QString> m_modernAccentSetting;
+    SettingValue<bool> m_compactRowDensitySetting;
 #if (defined(Q_OS_UNIX) && !defined(Q_OS_MACOS))
     const bool m_useSystemIcons;
 #endif

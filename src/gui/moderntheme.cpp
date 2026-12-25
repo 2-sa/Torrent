@@ -1,0 +1,681 @@
+/*
+ * Bittorrent Client using Qt and libtorrent.
+ * Copyright (C) 2026  qBittorrent Contributors
+ *
+ * This program is free software; you can redistribute it and/or
+ * modify it under the terms of the GNU General Public License
+ * as published by the Free Software Foundation; either version 2
+ * of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, write to the Free Software
+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
+ *
+ * In addition, as a special exception, the copyright holders give permission to
+ * link this program with the OpenSSL project's "OpenSSL" library (or with
+ * modified versions of it that use the same license as the "OpenSSL" library),
+ * and distribute the linked executables. You must obey the GNU General Public
+ * License in all respects for all of the code used other than "OpenSSL".  If
+ * you modify file(s), you may extend this exception to your version of the
+ * file(s), but you are not obligated to do so. If you do not wish to do so,
+ * delete this exception statement from your version.
+ */
+
+#include "moderntheme.h"
+
+#include <QFile>
+#include <QPainter>
+#include <QPixmap>
+#include <QSvgRenderer>
+#include <QTransform>
+#include <QWidget>
+
+#ifdef Q_OS_WIN
+#include <windows.h>
+#include <dwmapi.h>
+#endif
+
+using namespace Qt::Literals::StringLiterals;
+
+namespace
+{
+    QString rgbaString(const QColor &c)
+    {
+        if (c.alpha() == 255)
+            return c.name(QColor::HexRgb);
+        return u"rgba(%1, %2, %3, %4)"_s
+            .arg(c.red())
+            .arg(c.green())
+            .arg(c.blue())
+            .arg(QString::number(c.alphaF(), 'f', 3));
+    }
+
+    QPixmap renderSvgBytes(const QByteArray &svgBytes, const int sizePx, const bool mirrorHorizontally)
+    {
+        QSvgRenderer renderer {svgBytes};
+        if (!renderer.isValid())
+            return {};
+
+        const int px = qMax(1, sizePx * 2); // 2x crisp HiDPI rendering
+        QPixmap pixmap {px, px};
+        pixmap.setDevicePixelRatio(2.0);
+        pixmap.fill(Qt::transparent);
+
+        QPainter painter {&pixmap};
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        if (mirrorHorizontally)
+        {
+            painter.translate(sizePx, 0);
+            painter.scale(-1.0, 1.0);
+        }
+        renderer.render(&painter, QRectF(0, 0, sizePx, sizePx));
+        painter.end();
+        return pixmap;
+    }
+}
+
+namespace ModernTheme
+{
+    QList<AccentSpec> accents()
+    {
+        return {
+            {u"blurple"_s, u"Blurple"_s, QColor(0x58, 0x65, 0xF2), QColor(0x47, 0x52, 0xC4), QColor(0xFF, 0xFF, 0xFF)},
+            {u"indigo"_s, u"Indigo"_s, QColor(0x63, 0x66, 0xF1), QColor(0x4F, 0x46, 0xE5), QColor(0xFF, 0xFF, 0xFF)},
+            {u"steel"_s, u"Steel"_s, QColor(0x3B, 0x82, 0xF6), QColor(0x25, 0x63, 0xEB), QColor(0xFF, 0xFF, 0xFF)},
+            {u"emerald"_s, u"Emerald"_s, QColor(0x10, 0xB9, 0x81), QColor(0x05, 0x96, 0x69), QColor(0x0E, 0x0F, 0x12)},
+            {u"mono"_s, u"Mono"_s, QColor(0xD4, 0xD4, 0xD8), QColor(0xE4, 0xE4, 0xE7), QColor(0x0E, 0x0F, 0x12)}
+        };
+    }
+
+    AccentSpec accentById(const QString &id)
+    {
+        const QList<AccentSpec> list = accents();
+        for (const AccentSpec &spec : list)
+        {
+            if (spec.id.compare(id, Qt::CaseInsensitive) == 0)
+                return spec;
+        }
+        return list.first();
+    }
+
+    SurfaceTokens surfaceTokens(const bool dark)
+    {
+        if (dark)
+        {
+            return {
+                .plane0 = QColor(0x0E, 0x0F, 0x12),
+                .plane1 = QColor(0x14, 0x15, 0x19),
+                .plane1Foot = QColor(0x11, 0x12, 0x16),
+                .plane2 = QColor(0x1A, 0x1B, 0x20),
+                .plane3 = QColor(0x22, 0x24, 0x2C),
+                .plane3Hover = QColor(0x2B, 0x2E, 0x39),
+                .rowHover = QColor(0x20, 0x22, 0x2A),
+                .selected = QColor(0x25, 0x27, 0x33),
+                .track = QColor(0x26, 0x28, 0x32),
+                .border = QColor(255, 255, 255, 17),
+                .borderStrong = QColor(255, 255, 255, 31),
+                .textPrimary = QColor(0xF4, 0xF4, 0xF5),
+                .textSecondary = QColor(0xA1, 0xA1, 0xAA),
+                .textMeta = QColor(0x94, 0x9B, 0xA4),
+                .textDim = QColor(0x80, 0x83, 0x8F),
+                .barSeed = QColor(0x55, 0x5D, 0x7E),
+                .barIdle = QColor(0x3D, 0x41, 0x4D),
+                .ok = QColor(0x34, 0xD3, 0x99),
+                .warn = QColor(0xF5, 0x9E, 0x0B),
+                .danger = QColor(0xEF, 0x44, 0x44)
+            };
+        }
+
+        return {
+            .plane0 = QColor(0xE9, 0xEC, 0xEF),
+            .plane1 = QColor(0xF3, 0xF4, 0xF6),
+            .plane1Foot = QColor(0xEA, 0xEC, 0xEF),
+            .plane2 = QColor(0xFF, 0xFF, 0xFF),
+            .plane3 = QColor(0xE5, 0xE7, 0xEB),
+            .plane3Hover = QColor(0xD6, 0xDA, 0xE1),
+            .rowHover = QColor(0xF5, 0xF7, 0xFA),
+            .selected = QColor(0xEC, 0xEF, 0xFC),
+            .track = QColor(0xDF, 0xE3, 0xE8),
+            .border = QColor(15, 23, 42, 23),
+            .borderStrong = QColor(15, 23, 42, 41),
+            .textPrimary = QColor(0x11, 0x18, 0x27),
+            .textSecondary = QColor(0x4B, 0x55, 0x63),
+            .textMeta = QColor(0x52, 0x5B, 0x66),
+            .textDim = QColor(0x6B, 0x72, 0x80),
+            .barSeed = QColor(0x7C, 0x85, 0xA6),
+            .barIdle = QColor(0x9C, 0xA3, 0xAF),
+            .ok = QColor(0x05, 0x96, 0x69),
+            .warn = QColor(0xB4, 0x53, 0x09),
+            .danger = QColor(0xDC, 0x26, 0x26)
+        };
+    }
+
+    QPalette buildPalette(const bool dark, const AccentSpec &accent)
+    {
+        const SurfaceTokens s = surfaceTokens(dark);
+        QPalette pal;
+
+        pal.setColor(QPalette::Window, s.plane1);
+        pal.setColor(QPalette::WindowText, s.textPrimary);
+        pal.setColor(QPalette::Base, s.plane2);
+        pal.setColor(QPalette::AlternateBase, s.plane1);
+        pal.setColor(QPalette::ToolTipBase, s.plane0);
+        pal.setColor(QPalette::ToolTipText, s.textPrimary);
+        pal.setColor(QPalette::Text, s.textPrimary);
+        pal.setColor(QPalette::PlaceholderText, s.textDim);
+        pal.setColor(QPalette::Button, s.plane3);
+        pal.setColor(QPalette::ButtonText, s.textPrimary);
+        pal.setColor(QPalette::BrightText, s.textPrimary);
+        pal.setColor(QPalette::Highlight, accent.base);
+        pal.setColor(QPalette::HighlightedText, accent.foreground);
+        pal.setColor(QPalette::Link, accent.base);
+        pal.setColor(QPalette::LinkVisited, accent.hover);
+        pal.setColor(QPalette::Mid, s.plane3);
+        pal.setColor(QPalette::Dark, s.plane0);
+        pal.setColor(QPalette::Shadow, s.plane0);
+
+        pal.setColor(QPalette::Disabled, QPalette::WindowText, s.textDim);
+        pal.setColor(QPalette::Disabled, QPalette::Text, s.textDim);
+        pal.setColor(QPalette::Disabled, QPalette::ButtonText, s.textDim);
+        pal.setColor(QPalette::Disabled, QPalette::Highlight, s.plane3);
+        pal.setColor(QPalette::Disabled, QPalette::HighlightedText, s.textSecondary);
+
+        return pal;
+    }
+
+    QString buildStyleSheet(const bool dark, const AccentSpec &accent, const bool compactRows)
+    {
+        const SurfaceTokens s = surfaceTokens(dark);
+        const int rowPadV = compactRows ? 4 : 8;
+
+        QString qss = QStringLiteral(R"(
+QMainWindow, QDialog {
+    background-color: @PLANE1@;
+    color: @TEXT1@;
+}
+
+QMenuBar {
+    background-color: @PLANE0@;
+    color: @TEXT2@;
+    border-bottom: 1px solid @BORDER@;
+    padding: 2px 6px;
+}
+QMenuBar::item {
+    background: transparent;
+    padding: 4px 10px;
+    border-radius: 5px;
+}
+QMenuBar::item:selected, QMenuBar::item:pressed {
+    background-color: @PLANE3@;
+    color: @TEXT1@;
+}
+
+QMenu {
+    background-color: @PLANE0@;
+    color: @TEXT1@;
+    border: 1px solid @BORDER_STRONG@;
+    border-radius: 8px;
+    padding: 5px;
+}
+QMenu::item {
+    padding: 6px 24px 6px 12px;
+    border-radius: 5px;
+}
+QMenu::item:selected {
+    background-color: @PLANE3@;
+    color: @TEXT1@;
+}
+QMenu::separator {
+    height: 1px;
+    background-color: @BORDER@;
+    margin: 4px 6px;
+}
+
+QToolTip {
+    background-color: @PLANE0@;
+    color: @TEXT1@;
+    border: 1px solid @BORDER_STRONG@;
+    border-radius: 6px;
+    padding: 5px 8px;
+}
+
+/* Navigation Rail (Plane 0) */
+QFrame#modernNavRail {
+    background-color: @PLANE0@;
+    border: none;
+}
+QToolButton[modernRailButton="true"] {
+    background-color: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 6px;
+    color: @TEXT2@;
+}
+QToolButton[modernRailButton="true"]:hover {
+    background-color: @PLANE3@;
+    color: @TEXT1@;
+}
+QToolButton[modernRailButton="true"]:checked {
+    background-color: @PLANE3@;
+    color: @TEXT1@;
+}
+
+/* Inner Shell & Top Header Bar (Plane 2) */
+QFrame#modernInnerFrame {
+    background-color: @PLANE1@;
+    border-top: 1px solid @BORDER_STRONG@;
+}
+QFrame#modernHeaderBar {
+    background-color: @PLANE2@;
+    border-bottom: 1px solid @BORDER@;
+}
+QLabel#modernHeaderTitle {
+    color: @TEXT1@;
+    font-size: 14px;
+    font-weight: 600;
+}
+QLabel#modernHeaderCount {
+    color: @TEXT_META@;
+    font-size: 12px;
+}
+QToolButton[modernIconBtn="true"] {
+    background-color: transparent;
+    border: none;
+    border-radius: 6px;
+    padding: 5px;
+    color: @TEXT2@;
+}
+QToolButton[modernIconBtn="true"]:hover {
+    background-color: @PLANE3@;
+    color: @TEXT1@;
+}
+QToolButton[modernIconBtn="true"]:checked {
+    background-color: @SEL@;
+    color: @TEXT1@;
+}
+QPushButton#modernAddBtn {
+    background-color: @ACCENT@;
+    color: @ACCENT_FG@;
+    border: none;
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-weight: 600;
+}
+QPushButton#modernAddBtn:hover {
+    background-color: @ACCENT_HOVER@;
+}
+QPushButton#modernCmdBtn {
+    background-color: @PLANE2@;
+    color: @TEXT2@;
+    border: 1px solid @BORDER_STRONG@;
+    border-radius: 5px;
+    padding: 2px 7px;
+    font-size: 11px;
+    font-weight: 500;
+}
+QPushButton#modernCmdBtn:hover {
+    background-color: @PLANE3@;
+    color: @TEXT1@;
+}
+
+/* Splitters */
+QSplitter::handle {
+    background-color: @BORDER@;
+}
+QSplitter::handle:horizontal {
+    width: 1px;
+}
+QSplitter::handle:vertical {
+    height: 1px;
+}
+QSplitter::handle:hover {
+    background-color: @ACCENT@;
+}
+
+/* Filter Sidebar & Lists (Plane 1) */
+TransferListFiltersWidget, QListView#tabSelection {
+    background-color: @PLANE1@;
+    color: @TEXT2@;
+    border: none;
+    outline: none;
+}
+TransferListFiltersWidget QTreeView,
+TransferListFiltersWidget QListView {
+    background-color: @PLANE1@;
+    color: @TEXT2@;
+    border: none;
+    outline: none;
+    padding: 2px 4px;
+}
+TransferListFiltersWidget QTreeView::item,
+TransferListFiltersWidget QListView::item,
+QListView#tabSelection::item {
+    padding: 5px 8px;
+    border-radius: 6px;
+    color: @TEXT2@;
+}
+TransferListFiltersWidget QTreeView::item:hover,
+TransferListFiltersWidget QListView::item:hover,
+QListView#tabSelection::item:hover {
+    background-color: @ROW_HOVER@;
+    color: @TEXT1@;
+}
+TransferListFiltersWidget QTreeView::item:selected,
+TransferListFiltersWidget QListView::item:selected,
+QListView#tabSelection::item:selected {
+    background-color: @PLANE3@;
+    color: @TEXT1@;
+    font-weight: 600;
+}
+
+/* Transfer List & Data Tables (Plane 2) */
+QTreeView, QTableView {
+    background-color: @PLANE2@;
+    alternate-background-color: @PLANE2@;
+    color: @TEXT1@;
+    border: none;
+    outline: none;
+    selection-background-color: @SEL@;
+    selection-color: @TEXT1@;
+}
+QTreeView::item, QTableView::item {
+    padding-top: @ROW_PAD@px;
+    padding-bottom: @ROW_PAD@px;
+    border-bottom: 1px solid @BORDER@;
+}
+QTreeView::item:hover, QTableView::item:hover {
+    background-color: @ROW_HOVER@;
+}
+QTreeView::item:selected, QTableView::item:selected {
+    background-color: @SEL@;
+    color: @TEXT1@;
+}
+QHeaderView {
+    background-color: @PLANE2@;
+    border: none;
+}
+QHeaderView::section {
+    background-color: @PLANE2@;
+    color: @TEXT_META@;
+    border: none;
+    border-bottom: 1px solid @BORDER@;
+    padding: 7px 8px;
+    font-weight: 600;
+}
+QHeaderView::section:hover {
+    color: @TEXT1@;
+}
+
+/* Properties Side Inspector (Plane 1) */
+PropertiesWidget {
+    background-color: @PLANE1@;
+    border: none;
+}
+PropTabBar {
+    background-color: @PLANE1@;
+    border-bottom: 1px solid @BORDER@;
+    spacing: 2px;
+}
+PropTabBar QPushButton {
+    background: transparent;
+    color: @TEXT2@;
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0px;
+    padding: 7px 10px;
+    font-weight: 500;
+}
+PropTabBar QPushButton:hover {
+    color: @TEXT1@;
+}
+PropTabBar QPushButton:checked {
+    color: @TEXT1@;
+    border-bottom: 2px solid @ACCENT@;
+    font-weight: 600;
+}
+
+/* Inputs, Combos, Buttons */
+QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QComboBox {
+    background-color: @PLANE0@;
+    color: @TEXT1@;
+    border: 1px solid @BORDER_STRONG@;
+    border-radius: 6px;
+    padding: 4px 8px;
+    selection-background-color: @ACCENT@;
+    selection-color: @ACCENT_FG@;
+}
+QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus,
+QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {
+    border-color: @ACCENT@;
+}
+QComboBox::drop-down {
+    border: none;
+    width: 20px;
+}
+QComboBox QAbstractItemView {
+    background-color: @PLANE0@;
+    color: @TEXT1@;
+    border: 1px solid @BORDER_STRONG@;
+    selection-background-color: @PLANE3@;
+}
+
+QPushButton {
+    background-color: @PLANE3@;
+    color: @TEXT1@;
+    border: 1px solid @BORDER_STRONG@;
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-weight: 500;
+}
+QPushButton:hover {
+    background-color: @PLANE3_HOVER@;
+}
+QPushButton:default {
+    background-color: @ACCENT@;
+    color: @ACCENT_FG@;
+    border-color: @ACCENT@;
+}
+QPushButton:default:hover {
+    background-color: @ACCENT_HOVER@;
+}
+QPushButton:disabled {
+    color: @TEXT_DIM@;
+    background-color: @PLANE1@;
+    border-color: @BORDER@;
+}
+
+QGroupBox {
+    border: 1px solid @BORDER@;
+    border-radius: 8px;
+    margin-top: 12px;
+    padding-top: 10px;
+    font-weight: 600;
+    color: @TEXT1@;
+}
+QGroupBox::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    padding: 0 6px;
+    color: @TEXT_META@;
+}
+
+QTabWidget::pane {
+    border: 1px solid @BORDER@;
+    background-color: @PLANE2@;
+    border-radius: 6px;
+}
+QTabBar::tab {
+    background: transparent;
+    color: @TEXT2@;
+    padding: 7px 12px;
+    border-bottom: 2px solid transparent;
+}
+QTabBar::tab:hover {
+    color: @TEXT1@;
+}
+QTabBar::tab:selected {
+    color: @TEXT1@;
+    border-bottom: 2px solid @ACCENT@;
+    font-weight: 600;
+}
+
+/* Status Bar (Plane 0) */
+QStatusBar, StatusBar {
+    background-color: @PLANE0@;
+    color: @TEXT_META@;
+    border-top: 1px solid @BORDER@;
+    min-height: 28px;
+}
+QStatusBar::item {
+    border: none;
+}
+QStatusBar QPushButton {
+    background: transparent;
+    border: none;
+    color: @TEXT_META@;
+    padding: 2px 6px;
+}
+QStatusBar QPushButton:hover {
+    background-color: @PLANE3@;
+    color: @TEXT1@;
+}
+
+/* Slim Scrollbars */
+QScrollBar:vertical {
+    background: transparent;
+    width: 8px;
+    margin: 2px 0;
+}
+QScrollBar::handle:vertical {
+    background-color: @TEXT_DIM@;
+    border-radius: 4px;
+    min-height: 28px;
+}
+QScrollBar::handle:vertical:hover {
+    background-color: @TEXT2@;
+}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical,
+QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {
+    background: none;
+    height: 0px;
+}
+QScrollBar:horizontal {
+    background: transparent;
+    height: 8px;
+    margin: 0 2px;
+}
+QScrollBar::handle:horizontal {
+    background-color: @TEXT_DIM@;
+    border-radius: 4px;
+    min-width: 28px;
+}
+QScrollBar::handle:horizontal:hover {
+    background-color: @TEXT2@;
+}
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal,
+QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {
+    background: none;
+    width: 0px;
+}
+
+/* Command Palette Dialog */
+QDialog#commandPaletteDialog {
+    background-color: @PLANE1@;
+    border: 1px solid @BORDER_STRONG@;
+    border-radius: 10px;
+}
+QLineEdit#commandPaletteInput {
+    background-color: @PLANE1@;
+    border: none;
+    border-bottom: 1px solid @BORDER@;
+    border-radius: 0px;
+    padding: 12px 14px;
+    font-size: 14px;
+}
+QListWidget#commandPaletteList {
+    background-color: @PLANE1@;
+    border: none;
+    padding: 6px;
+    outline: none;
+}
+QListWidget#commandPaletteList::item {
+    padding: 7px 10px;
+    border-radius: 6px;
+    color: @TEXT1@;
+}
+QListWidget#commandPaletteList::item:selected {
+    background-color: @SEL@;
+    color: @TEXT1@;
+}
+)");
+
+        qss.replace(u"@PLANE0@"_s, s.plane0.name());
+        qss.replace(u"@PLANE1@"_s, s.plane1.name());
+        qss.replace(u"@PLANE2@"_s, s.plane2.name());
+        qss.replace(u"@PLANE3@"_s, s.plane3.name());
+        qss.replace(u"@PLANE3_HOVER@"_s, s.plane3Hover.name());
+        qss.replace(u"@ROW_HOVER@"_s, s.rowHover.name());
+        qss.replace(u"@SEL@"_s, s.selected.name());
+        qss.replace(u"@BORDER@"_s, rgbaString(s.border));
+        qss.replace(u"@BORDER_STRONG@"_s, rgbaString(s.borderStrong));
+        qss.replace(u"@TEXT1@"_s, s.textPrimary.name());
+        qss.replace(u"@TEXT2@"_s, s.textSecondary.name());
+        qss.replace(u"@TEXT_META@"_s, s.textMeta.name());
+        qss.replace(u"@TEXT_DIM@"_s, s.textDim.name());
+        qss.replace(u"@ACCENT@"_s, accent.base.name());
+        qss.replace(u"@ACCENT_HOVER@"_s, accent.hover.name());
+        qss.replace(u"@ACCENT_FG@"_s, accent.foreground.name());
+        qss.replace(u"@ROW_PAD@"_s, QString::number(rowPadV));
+
+        return qss;
+    }
+
+    QIcon tintedIcon(const QString &name, const QColor &color, const int sizePx, const bool mirrorHorizontally)
+    {
+        QFile file {u":/icons/modern/%1.svg"_s.arg(name)};
+        if (!file.open(QIODevice::ReadOnly))
+            return {};
+
+        QByteArray svg = file.readAll();
+        svg.replace("currentColor", color.name(QColor::HexRgb).toUtf8());
+
+        const QPixmap pixmap = renderSvgBytes(svg, sizePx, mirrorHorizontally);
+        if (pixmap.isNull())
+            return {};
+
+        return QIcon(pixmap);
+    }
+
+    QIcon brandMarkIcon(const AccentSpec &accent, const bool dark, const int sizePx)
+    {
+        const QString arrowColor = dark ? u"#F4F4F5"_s : u"#111827"_s;
+        const QString svg = u"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\">"
+            "<circle cx=\"11.5\" cy=\"11.5\" r=\"6.5\" fill=\"none\" stroke=\"%1\" stroke-width=\"2.4\"/>"
+            "<path d=\"M15.8 15.8 20 20\" stroke=\"%1\" stroke-width=\"2.4\" stroke-linecap=\"round\"/>"
+            "<path d=\"M11.5 8.2v6.2M8.8 12.1l2.7 2.7 2.7-2.7\" fill=\"none\" stroke=\"%2\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
+            "</svg>"_s.arg(accent.base.name(), arrowColor);
+
+        const QPixmap pixmap = renderSvgBytes(svg.toUtf8(), sizePx, false);
+        return pixmap.isNull() ? QIcon() : QIcon(pixmap);
+    }
+
+    void applyWindowTitleBarTheme([[maybe_unused]] QWidget *window, [[maybe_unused]] const bool dark)
+    {
+#ifdef Q_OS_WIN
+        if (!window || !window->windowHandle())
+            return;
+        const HWND hwnd = reinterpret_cast<HWND>(window->winId());
+        if (!hwnd)
+            return;
+        const BOOL useDark = dark ? TRUE : FALSE;
+        // DWMWA_USE_IMMERSIVE_DARK_MODE = 20 (Windows 10 20H1+ / Windows 11)
+        ::DwmSetWindowAttribute(hwnd, 20, &useDark, sizeof(useDark));
+#endif
+    }
+}
