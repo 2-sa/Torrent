@@ -1,0 +1,13 @@
+<RCC>
+    <qresource prefix="/icons/modern">
+        <file>transfers.svg</file>
+        <file>search.svg</file>
+        <file>rss.svg</file>
+        <file>log.svg</file>
+        <file>settings.svg</file>
+        <file>menu.svg</file>
+        <file>plus.svg</file>
+        <file>inspector.svg</file>
+        <file>close.svg</file>
+    </qresource>
+</RCC>
