@@ -23,6 +23,7 @@
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QVariant>
 #include <QVBoxLayout>
 
 using namespace Qt::Literals::StringLiterals;
@@ -122,7 +123,7 @@ void CommandPaletteDialog::populateList(const QString &query)
     m_list->clear();
     const QString needle = query.trimmed();
 
-    for (int i = 0; i < m_entries.size(); ++i)
+    for (qsizetype i = 0; i < m_entries.size(); ++i)
     {
         const CommandEntry &entry = m_entries[i];
         if (!needle.isEmpty() && !entry.label.contains(needle, Qt::CaseInsensitive))
@@ -133,7 +134,7 @@ void CommandPaletteDialog::populateList(const QString &query)
             : u"%1   [%2]"_s.arg(entry.label, entry.shortcutText);
 
         auto *item = new QListWidgetItem(text, m_list);
-        item->setData(Qt::UserRole, i);
+        item->setData(Qt::UserRole, QVariant::fromValue(i));
     }
 
     if (m_list->count() > 0)
@@ -145,7 +146,7 @@ void CommandPaletteDialog::activateItem(const QListWidgetItem *item)
     if (!item)
         return;
 
-    const int index = item->data(Qt::UserRole).toInt();
+    const qsizetype index = item->data(Qt::UserRole).value<qsizetype>();
     if ((index < 0) || (index >= m_entries.size()))
         return;
 

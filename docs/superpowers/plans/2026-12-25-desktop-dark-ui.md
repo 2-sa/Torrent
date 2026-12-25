@@ -27,28 +27,29 @@
 - Toggling the Side Details Inspector or Filter Sidebar must persist state and keep the Transfer List non-collapsible (`setCollapsible(..., false)`).
 - Pressing `Alt` or clicking `☰` must still grant access to every classic menu (`File`, `Edit`, `View`, `Tools`, `Plugins`, `Help`).
 
----
-
 ### Task 1: Add 9 Monochrome Lucide SVG Icons & QRC Resource
 
 **Files:**
+
 - Create: `src/icons/modern/transfers.svg`, `search.svg`, `rss.svg`, `log.svg`, `settings.svg`, `menu.svg`, `plus.svg`, `inspector.svg`, `close.svg`
 - Create: `src/icons/modern/modern_icons.qrc`
 - Modify: `src/gui/CMakeLists.txt` (register `../icons/modern/modern_icons.qrc`)
 
 **Interfaces:**
+
 - Produces: QRC paths `:/icons/modern/{transfers,search,rss,log,settings,menu,plus,inspector,close}.svg`
+
+**Steps:**
 
 - [ ] **Step 1:** Create the 9 official `1.5px` stroke monochrome SVG files in `src/icons/modern/` and `src/icons/modern/modern_icons.qrc` with prefix `/icons/modern`.
 - [ ] **Step 2:** Add `../icons/modern/modern_icons.qrc` to `qbt_gui` in `src/gui/CMakeLists.txt`.
 - [ ] **Step 3:** Build `qbt_gui` (`cmake --build build --target qbt_gui`) and verify clean compilation.
 - [ ] **Step 4:** Commit icon resources.
 
----
-
-### Task 2: Built-in `ModernTheme` Engine + `UIThemeManager` Integration + Unit Tests
+### Task 2: Built-in ModernTheme Engine + UIThemeManager Integration + Unit Tests
 
 **Files:**
+
 - Create: `src/gui/moderntheme.h`
 - Create: `src/gui/moderntheme.cpp`
 - Modify: `src/gui/uithememanager.h`
@@ -58,6 +59,7 @@
 - Modify: `test/CMakeLists.txt` (add GUI test target when `GUI` is enabled)
 
 **Interfaces:**
+
 - Produces:
   - `struct ModernTheme::AccentSpec { QString id; QString name; QColor base; QColor hover; QColor foreground; }`
   - `QList<ModernTheme::AccentSpec> ModernTheme::accents()`
@@ -70,6 +72,8 @@
   - `UIThemeManager::isCompactRowDensity() const`, `setCompactRowDensity(bool)`
   - `UIThemeManager::reapplyModernTheme()`
 
+**Steps:**
+
 - [ ] **Step 1:** Write failing unit test `test/testmoderntheme.cpp` covering:
   - `accents()` returns 5 presets and `accentById("unknown")` falls back to `blurple` (`#5865F2`).
   - `buildPalette(true, ...)` produces dark `#1A1B20` base and `#F4F4F5` text; `buildPalette(false, ...)` produces light `#FFFFFF` base.
@@ -81,11 +85,10 @@
 - [ ] **Step 5:** Run `cmake --build build && QT_QPA_PLATFORM=offscreen ctest --test-dir build -R testmoderntheme --output-on-failure` and verify PASS.
 - [ ] **Step 6:** Commit `ModernTheme` engine and tests.
 
----
-
-### Task 3: Transfer List Delegate & Modern Slim Rounded `ProgressBarPainter`
+### Task 3: Transfer List Delegate & Modern Slim Rounded ProgressBarPainter
 
 **Files:**
+
 - Modify: `src/gui/progressbarpainter.h`
 - Modify: `src/gui/progressbarpainter.cpp`
 - Modify: `src/gui/transferlistdelegate.cpp`
@@ -93,8 +96,11 @@
 - Modify: `test/testmoderntheme.cpp` (add `ProgressBarPainter` offscreen LTR & RTL paint tests)
 
 **Interfaces:**
+
 - Consumes: `UIThemeManager::isModernThemeEnabled()`, `UIThemeManager::modernAccentId()`, `UIThemeManager::isCompactRowDensity()`
 - Produces: Modern custom-painted pill progress track (`5px` tall) + right-aligned tabular percentage text + smart state fill color (accent for downloading/checking, `#555D7E` for seeding, `#3D414D` for completed/stopped, `#EF4444` for error), plus comfortable (`42px`) / compact (`30px`) row height in `TransferListDelegate::sizeHint`.
+
+**Steps:**
 
 - [ ] **Step 1:** Add offscreen `QImage` paint test for `ProgressBarPainter` in `test/testmoderntheme.cpp` (both LTR and RTL, progress `0`, `50`, `100`).
 - [ ] **Step 2:** Update `ProgressBarPainter::paint` to render the modern slim rounded progress bar when `ModernTheme` is active (falling back to native style when disabled or custom `.qbtheme` is loaded), handling `Qt::RightToLeft` cleanly.
@@ -103,11 +109,10 @@
 - [ ] **Step 5:** Build and run `QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure`.
 - [ ] **Step 6:** Commit transfer list modernization.
 
----
-
-### Task 4: Restructure `MainWindow` Shell (Nav Rail, Compact `☰` Header, Side Details Inspector, `Ctrl+K` Command Palette)
+### Task 4: Restructure MainWindow Shell (Nav Rail, Compact Menu Header, Side Details Inspector, Ctrl+K Command Palette)
 
 **Files:**
+
 - Create: `src/gui/commandpalettedialog.h`
 - Create: `src/gui/commandpalettedialog.cpp`
 - Modify: `src/gui/mainwindow.h`
@@ -117,6 +122,7 @@
 - Modify: `src/gui/CMakeLists.txt`
 
 **Interfaces:**
+
 - Consumes: `ModernTheme::tintedIcon`, `UIThemeManager::themeChanged`
 - Produces:
   - `CommandPaletteDialog` (`Ctrl+K`) searching registered `MainWindow` actions and live torrents.
@@ -124,6 +130,8 @@
   - `48px` compact header bar inside the main canvas with `☰` classic menu popup button, view title + torrent count, `LineEdit` filter + `Ctrl K` button, `+ Add` CTA button, and Inspector toggle button (`Ctrl+I`).
   - Horizontal 3-pane `QSplitter` (`FilterSidebar | MainCanvas | PropertiesWidget`) placing `PropertiesWidget` as a collapsible, resizable side drawer on the trailing edge (automatically mirrored in RTL).
   - Classic `QMenuBar` hidden by default when Modern Theme is active (still accessible via `☰` button and `Alt` key toggle).
+
+**Steps:**
 
 - [ ] **Step 1:** Implement `CommandPaletteDialog` (`src/gui/commandpalettedialog.h/.cpp`) with live filter input, keyboard `Up`/`Down`/`Enter`/`Esc`, action execution, and jump-to-torrent selection.
 - [ ] **Step 2:** Refactor `MainWindow` constructor and layout in `src/gui/mainwindow.h/.cpp`:
@@ -136,17 +144,19 @@
 - [ ] **Step 4:** Build and run full CTest suite (`QT_QPA_PLATFORM=offscreen cmake --build build --target check`).
 - [ ] **Step 5:** Commit `MainWindow` shell & Command Palette.
 
----
-
-### Task 5: Polish Preferences (`OptionsDialog`), `StatusBar`, and Live Theme Controls
+### Task 5: Polish Preferences (OptionsDialog), StatusBar, and Live Theme Controls
 
 **Files:**
+
 - Modify: `src/gui/optionsdialog.h`
 - Modify: `src/gui/optionsdialog.cpp`
 - Modify: `src/gui/statusbar.cpp`
 
 **Interfaces:**
+
 - Consumes: `ModernTheme::accents()`, `UIThemeManager::setModernThemeEnabled`, `setModernAccentId`, `setCompactRowDensity`, `reapplyModernTheme`
+
+**Steps:**
 
 - [ ] **Step 1:** Switch `OptionsDialog`'s `tabSelection` from `QListView::IconMode` tile grid to a clean `QListView::ListMode` vertical sidebar (`184px` wide) when Modern Theme is active.
 - [ ] **Step 2:** Add a clean **Modern Appearance** group inside Behavior → Interface settings in `OptionsDialog`:
@@ -157,8 +167,6 @@
 - [ ] **Step 3:** Style `StatusBar` (`28px` quiet typographic footer in `Plane0`) cleanly without cluttered borders.
 - [ ] **Step 4:** Build and run full CTest suite (`QT_QPA_PLATFORM=offscreen cmake --build build --target check`).
 - [ ] **Step 5:** Commit Preferences & StatusBar polish.
-
----
 
 ### Task 6: Final Verification, Offscreen Visual Smoke Test & Summary
 

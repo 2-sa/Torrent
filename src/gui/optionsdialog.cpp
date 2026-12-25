@@ -2393,4 +2393,3 @@ void OptionsDialog::setupModernAppearanceControls()
     else
         interfaceLayout->addWidget(modernGroup);
 }
-

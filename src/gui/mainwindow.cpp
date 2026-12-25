@@ -2212,7 +2212,9 @@ void MainWindow::managePlugins()
 
 void MainWindow::setupModernShell()
 {
+#ifndef Q_OS_MACOS
     m_ui->menubar->setVisible(false);
+#endif
     m_ui->toolBar->setVisible(false);
     m_tabs->tabBar()->hide();
 
@@ -2549,4 +2551,3 @@ void MainWindow::openCommandPalette()
     palette->setEntries(entries);
     palette->openAndFocus();
 }
-
