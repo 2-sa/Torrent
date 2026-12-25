@@ -75,7 +75,7 @@ TransferListFiltersWidgetItem::TransferListFiltersWidgetItem(const QString &capt
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 2, 0, 0);
     layout->setSpacing(2);
-    layout->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    layout->setAlignment(Qt::AlignTop);
     layout->addWidget(m_caption);
     layout->addWidget(m_filterWidget);
 

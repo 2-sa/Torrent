@@ -192,12 +192,37 @@ namespace ModernTheme
     QString buildStyleSheet(const bool dark, const AccentSpec &accent, const bool compactRows)
     {
         const SurfaceTokens s = surfaceTokens(dark);
-        const int rowPadV = compactRows ? 4 : 8;
+        const int rowPadV = compactRows ? 3 : 5;
 
         QString qss = QStringLiteral(R"(
+QWidget {
+    color: @TEXT1@;
+    font-size: 13px;
+}
+
 QMainWindow, QDialog {
     background-color: @PLANE1@;
     color: @TEXT1@;
+}
+
+QLabel {
+    background: transparent;
+    color: @TEXT1@;
+}
+
+QFrame[frameShape="4"], QFrame[frameShape="5"] {
+    color: @BORDER@;
+    background-color: @BORDER@;
+    border: none;
+    max-height: 1px;
+}
+
+QScrollArea {
+    background-color: transparent;
+    border: none;
+}
+QScrollArea > QWidget > QWidget {
+    background-color: transparent;
 }
 
 QMenuBar {
@@ -226,10 +251,14 @@ QMenu {
 QMenu::item {
     padding: 6px 24px 6px 12px;
     border-radius: 5px;
+    color: @TEXT1@;
 }
 QMenu::item:selected {
     background-color: @PLANE3@;
     color: @TEXT1@;
+}
+QMenu::item:disabled {
+    color: @TEXT_DIM@;
 }
 QMenu::separator {
     height: 1px;
@@ -243,6 +272,7 @@ QToolTip {
     border: 1px solid @BORDER_STRONG@;
     border-radius: 6px;
     padding: 5px 8px;
+    font-size: 12px;
 }
 
 /* Navigation Rail (Plane 0) */
@@ -252,7 +282,7 @@ QFrame#modernNavRail {
 }
 QToolButton[modernRailButton="true"] {
     background-color: transparent;
-    border: none;
+    border: 1px solid transparent;
     border-radius: 8px;
     padding: 6px;
     color: @TEXT2@;
@@ -262,14 +292,15 @@ QToolButton[modernRailButton="true"]:hover {
     color: @TEXT1@;
 }
 QToolButton[modernRailButton="true"]:checked {
-    background-color: @PLANE3@;
+    background-color: @SEL@;
+    border: 1px solid @BORDER_STRONG@;
     color: @TEXT1@;
 }
 
 /* Inner Shell & Top Header Bar (Plane 2) */
 QFrame#modernInnerFrame {
     background-color: @PLANE1@;
-    border-top: 1px solid @BORDER_STRONG@;
+    border: none;
 }
 QFrame#modernHeaderBar {
     background-color: @PLANE2@;
@@ -281,12 +312,16 @@ QLabel#modernHeaderTitle {
     font-weight: 600;
 }
 QLabel#modernHeaderCount {
+    background-color: @PLANE3@;
     color: @TEXT_META@;
-    font-size: 12px;
+    border-radius: 9px;
+    padding: 1px 8px;
+    font-size: 11px;
+    font-weight: 600;
 }
 QToolButton[modernIconBtn="true"] {
     background-color: transparent;
-    border: none;
+    border: 1px solid transparent;
     border-radius: 6px;
     padding: 5px;
     color: @TEXT2@;
@@ -297,6 +332,7 @@ QToolButton[modernIconBtn="true"]:hover {
 }
 QToolButton[modernIconBtn="true"]:checked {
     background-color: @SEL@;
+    border: 1px solid @BORDER_STRONG@;
     color: @TEXT1@;
 }
 QPushButton#modernAddBtn {
@@ -305,17 +341,18 @@ QPushButton#modernAddBtn {
     border: none;
     border-radius: 6px;
     padding: 5px 12px;
+    font-size: 12px;
     font-weight: 600;
 }
 QPushButton#modernAddBtn:hover {
     background-color: @ACCENT_HOVER@;
 }
 QPushButton#modernCmdBtn {
-    background-color: @PLANE2@;
-    color: @TEXT2@;
+    background-color: @PLANE1@;
+    color: @TEXT_META@;
     border: 1px solid @BORDER_STRONG@;
     border-radius: 5px;
-    padding: 2px 7px;
+    padding: 3px 8px;
     font-size: 11px;
     font-weight: 500;
 }
@@ -324,15 +361,24 @@ QPushButton#modernCmdBtn:hover {
     color: @TEXT1@;
 }
 
-/* Splitters */
+/* Main Tab Stack (borderless inside modern shell) */
+QTabWidget#modernMainTabs::pane {
+    border: none;
+    border-radius: 0px;
+    background-color: @PLANE1@;
+}
+
+/* Splitters — easy to grab, subtle hairline look */
 QSplitter::handle {
-    background-color: @BORDER@;
+    background-color: @PLANE1@;
 }
 QSplitter::handle:horizontal {
-    width: 1px;
+    width: 4px;
+    border-left: 1px solid @BORDER@;
 }
 QSplitter::handle:vertical {
-    height: 1px;
+    height: 4px;
+    border-top: 1px solid @BORDER@;
 }
 QSplitter::handle:hover {
     background-color: @ACCENT@;
@@ -345,18 +391,38 @@ TransferListFiltersWidget, QListView#tabSelection {
     border: none;
     outline: none;
 }
+TransferListFiltersWidget QScrollArea,
+TransferListFiltersWidget QScrollArea > QWidget > QWidget {
+    background-color: @PLANE1@;
+    border: none;
+}
+TransferListFiltersWidget QCheckBox {
+    color: @TEXT_META@;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 4px 2px 4px;
+}
 TransferListFiltersWidget QTreeView,
 TransferListFiltersWidget QListView {
     background-color: @PLANE1@;
     color: @TEXT2@;
     border: none;
     outline: none;
-    padding: 2px 4px;
+    padding: 0px 2px;
 }
 TransferListFiltersWidget QTreeView::item,
-TransferListFiltersWidget QListView::item,
+TransferListFiltersWidget QListView::item {
+    padding: 3px 8px;
+    border: none;
+    border-radius: 6px;
+    color: @TEXT2@;
+}
+QListView#tabSelection {
+    padding: 6px;
+}
 QListView#tabSelection::item {
-    padding: 5px 8px;
+    padding: 6px 10px;
+    border: none;
     border-radius: 6px;
     color: @TEXT2@;
 }
@@ -385,9 +451,8 @@ QTreeView, QTableView {
     selection-color: @TEXT1@;
 }
 QTreeView::item, QTableView::item {
-    padding-top: @ROW_PAD@px;
-    padding-bottom: @ROW_PAD@px;
-    border-bottom: 1px solid @BORDER@;
+    padding: 2px 4px;
+    border: none;
 }
 QTreeView::item:hover, QTableView::item:hover {
     background-color: @ROW_HOVER@;
@@ -405,17 +470,23 @@ QHeaderView::section {
     color: @TEXT_META@;
     border: none;
     border-bottom: 1px solid @BORDER@;
-    padding: 7px 8px;
+    padding: 6px 8px;
+    font-size: 12px;
     font-weight: 600;
 }
 QHeaderView::section:hover {
     color: @TEXT1@;
 }
 
-/* Properties Side Inspector (Plane 1) */
+/* Properties Bottom Panel (Plane 1) */
 PropertiesWidget {
     background-color: @PLANE1@;
     border: none;
+}
+QFrame#modernPropTabFrame {
+    background-color: @PLANE1@;
+    border-top: 1px solid @BORDER@;
+    border-bottom: 1px solid @BORDER@;
 }
 QPushButton[modernPropTab="true"] {
     background: transparent;
@@ -423,7 +494,8 @@ QPushButton[modernPropTab="true"] {
     border: none;
     border-bottom: 2px solid transparent;
     border-radius: 0px;
-    padding: 7px 9px;
+    padding: 7px 11px;
+    font-size: 12px;
     font-weight: 500;
 }
 QPushButton[modernPropTab="true"]:hover {
@@ -442,7 +514,7 @@ QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QComboBox {
     color: @TEXT1@;
     border: 1px solid @BORDER_STRONG@;
     border-radius: 6px;
-    padding: 4px 8px;
+    padding: @ROW_PAD@px 8px;
     selection-background-color: @ACCENT@;
     selection-color: @ACCENT_FG@;
 }
@@ -450,15 +522,32 @@ QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus,
 QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {
     border-color: @ACCENT@;
 }
+QComboBox {
+    padding-right: 22px;
+}
 QComboBox::drop-down {
+    subcontrol-origin: padding;
+    subcontrol-position: top right;
+    width: 22px;
     border: none;
-    width: 20px;
+    background: transparent;
+}
+QComboBox::down-arrow {
+    width: 0px;
+    height: 0px;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 5px solid @TEXT2@;
 }
 QComboBox QAbstractItemView {
     background-color: @PLANE0@;
     color: @TEXT1@;
     border: 1px solid @BORDER_STRONG@;
+    border-radius: 6px;
+    padding: 4px;
     selection-background-color: @PLANE3@;
+    selection-color: @TEXT1@;
+    outline: none;
 }
 
 QPushButton {
@@ -486,19 +575,54 @@ QPushButton:disabled {
     border-color: @BORDER@;
 }
 
+/* Checkboxes & Radio Buttons */
+QCheckBox, QRadioButton {
+    spacing: 7px;
+    color: @TEXT1@;
+}
+QCheckBox::indicator {
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+    border: 1px solid @BORDER_STRONG@;
+    background-color: @PLANE0@;
+}
+QCheckBox::indicator:hover {
+    border-color: @ACCENT@;
+}
+QCheckBox::indicator:checked {
+    background-color: @ACCENT@;
+    border-color: @ACCENT@;
+}
+QRadioButton::indicator {
+    width: 15px;
+    height: 15px;
+    border-radius: 8px;
+    border: 1px solid @BORDER_STRONG@;
+    background-color: @PLANE0@;
+}
+QRadioButton::indicator:checked {
+    background-color: @ACCENT@;
+    border: 3px solid @PLANE0@;
+}
+
 QGroupBox {
+    background-color: transparent;
     border: 1px solid @BORDER@;
     border-radius: 8px;
-    margin-top: 12px;
-    padding-top: 10px;
+    margin-top: 14px;
+    padding: 12px 10px 10px 10px;
     font-weight: 600;
     color: @TEXT1@;
 }
 QGroupBox::title {
     subcontrol-origin: margin;
     subcontrol-position: top left;
+    left: 10px;
     padding: 0 6px;
+    background-color: @PLANE1@;
     color: @TEXT_META@;
+    font-size: 12px;
 }
 
 QTabWidget::pane {
@@ -527,15 +651,21 @@ QStatusBar, StatusBar {
     color: @TEXT_META@;
     border-top: 1px solid @BORDER@;
     min-height: 28px;
+    font-size: 12px;
 }
 QStatusBar::item {
     border: none;
+}
+QStatusBar QLabel {
+    color: @TEXT_META@;
+    font-size: 12px;
 }
 QStatusBar QPushButton {
     background: transparent;
     border: none;
     color: @TEXT_META@;
     padding: 2px 6px;
+    font-size: 12px;
 }
 QStatusBar QPushButton:hover {
     background-color: @PLANE3@;

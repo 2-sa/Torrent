@@ -141,8 +141,12 @@ PropertiesWidget::PropertiesWidget(QWidget *parent)
     m_tabBar = new PropTabBar(nullptr);
     if (modernTheme)
     {
-        m_tabBar->setContentsMargins(8, 6, 8, 4);
-        m_ui->verticalLayout->insertLayout(0, m_tabBar);
+        m_ui->scrollArea->setFrameShape(QFrame::NoFrame);
+        auto *tabFrame = new QFrame(this);
+        tabFrame->setObjectName(u"modernPropTabFrame"_s);
+        m_tabBar->setContentsMargins(8, 0, 8, 0);
+        tabFrame->setLayout(m_tabBar);
+        m_ui->verticalLayout->insertWidget(0, tabFrame);
     }
     else
     {

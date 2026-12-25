@@ -2214,6 +2214,7 @@ void MainWindow::setupModernShell()
     m_ui->menubar->setVisible(false);
 #endif
     m_ui->toolBar->setVisible(false);
+    m_tabs->setObjectName(u"modernMainTabs"_s);
     m_tabs->tabBar()->hide();
 
     m_ui->centralWidgetLayout->setContentsMargins(0, 0, 0, 0);
@@ -2309,6 +2310,8 @@ void MainWindow::setupModernShell()
     m_headerCountLabel = new QLabel(u"0"_s, m_modernHeaderBar);
     m_headerCountLabel->setObjectName(u"modernHeaderCount"_s);
 
+    m_columnFilterComboBox->setFixedWidth(104);
+
     m_headerCmdBtn = new QPushButton(u"Ctrl+K"_s, m_modernHeaderBar);
     m_headerCmdBtn->setObjectName(u"modernCmdBtn"_s);
     m_headerCmdBtn->setCursor(Qt::PointingHandCursor);
@@ -2330,7 +2333,7 @@ void MainWindow::setupModernShell()
     m_headerInspectorBtn->setChecked(true);
     m_headerInspectorBtn->setAutoRaise(true);
     m_headerInspectorBtn->setCursor(Qt::PointingHandCursor);
-    m_headerInspectorBtn->setToolTip(tr("Toggle Details Inspector (Ctrl+Shift+I)"));
+    m_headerInspectorBtn->setToolTip(tr("Toggle Details Panel (Ctrl+Shift+I)"));
     connect(m_headerInspectorBtn, &QToolButton::clicked, this, &MainWindow::toggleSideInspector);
 
     headerLayout->addWidget(m_headerMenuBtn);
@@ -2363,7 +2366,6 @@ void MainWindow::setupModernShell()
         ModernTheme::applyWindowTitleBarTheme(this, UIThemeManager::instance()->isModernDarkMode());
     });
 
-    refreshModernShellIcons();
     updateModernHeaderAndRail();
 }
 
@@ -2378,16 +2380,21 @@ void MainWindow::refreshModernShellIcons()
     const ModernTheme::AccentSpec accent = ModernTheme::accentById(themeMgr->modernAccentId());
     const bool rtl = (layoutDirection() == Qt::RightToLeft);
 
+    const auto railIconColor = [&surfaces](const QToolButton *btn)
+    {
+        return (btn && btn->isChecked()) ? surfaces.textPrimary : surfaces.textSecondary;
+    };
+
     if (m_railBrandBtn)
         m_railBrandBtn->setIcon(ModernTheme::brandMarkIcon(accent, dark, 28));
     if (m_railTransfersBtn)
-        m_railTransfersBtn->setIcon(ModernTheme::tintedIcon(u"transfers"_s, surfaces.textSecondary, 18));
+        m_railTransfersBtn->setIcon(ModernTheme::tintedIcon(u"transfers"_s, railIconColor(m_railTransfersBtn), 18));
     if (m_railSearchBtn)
-        m_railSearchBtn->setIcon(ModernTheme::tintedIcon(u"search"_s, surfaces.textSecondary, 18));
+        m_railSearchBtn->setIcon(ModernTheme::tintedIcon(u"search"_s, railIconColor(m_railSearchBtn), 18));
     if (m_railRssBtn)
-        m_railRssBtn->setIcon(ModernTheme::tintedIcon(u"rss"_s, surfaces.textSecondary, 18));
+        m_railRssBtn->setIcon(ModernTheme::tintedIcon(u"rss"_s, railIconColor(m_railRssBtn), 18));
     if (m_railLogBtn)
-        m_railLogBtn->setIcon(ModernTheme::tintedIcon(u"log"_s, surfaces.textSecondary, 18));
+        m_railLogBtn->setIcon(ModernTheme::tintedIcon(u"log"_s, railIconColor(m_railLogBtn), 18));
     if (m_railSettingsBtn)
         m_railSettingsBtn->setIcon(ModernTheme::tintedIcon(u"settings"_s, surfaces.textSecondary, 18));
 
@@ -2418,6 +2425,8 @@ void MainWindow::updateModernHeaderAndRail()
         m_railRssBtn->setChecked(isRss);
     if (m_railLogBtn)
         m_railLogBtn->setChecked(isLog);
+
+    refreshModernShellIcons();
 
     if (m_headerTitleLabel)
     {

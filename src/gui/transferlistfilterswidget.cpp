@@ -47,22 +47,33 @@
 #include "transferlistfilters/trackerstatusfilterwidget.h"
 #include "transferlistfilterswidgetitem.h"
 #include "transferlistwidget.h"
+#include "uithememanager.h"
 #include "utils.h"
 
 TransferListFiltersWidget::TransferListFiltersWidget(QWidget *parent, TransferListWidget *transferList, const bool downloadFavicon)
     : QWidget(parent)
     , m_transferList {transferList}
 {
-    setBackgroundRole(QPalette::Base);
+    const bool modernTheme = UIThemeManager::instance()->isModernThemeActive();
+    setBackgroundRole(modernTheme ? QPalette::Window : QPalette::Base);
 
     Preferences *const pref = Preferences::instance();
 
     // Construct lists
     auto *mainWidget = new QWidget;
     auto *mainWidgetLayout = new QVBoxLayout(mainWidget);
-    mainWidgetLayout->setContentsMargins(0, 2, 0, 0);
-    mainWidgetLayout->setSpacing(2);
-    mainWidgetLayout->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    if (modernTheme)
+    {
+        mainWidgetLayout->setContentsMargins(6, 8, 6, 8);
+        mainWidgetLayout->setSpacing(6);
+        mainWidgetLayout->setAlignment(Qt::AlignTop);
+    }
+    else
+    {
+        mainWidgetLayout->setContentsMargins(0, 2, 0, 0);
+        mainWidgetLayout->setSpacing(2);
+        mainWidgetLayout->setAlignment(Qt::AlignLeft | Qt::AlignTop);
+    }
 
     {
         auto *statusFilterWidget = new StatusFilterWidget(this, transferList);

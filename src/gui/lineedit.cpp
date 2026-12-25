@@ -37,6 +37,7 @@
 #include <QTimer>
 
 #include "base/global.h"
+#include "moderntheme.h"
 #include "uithememanager.h"
 
 using namespace std::chrono_literals;
@@ -50,7 +51,11 @@ LineEdit::LineEdit(QWidget *parent)
     : QLineEdit(parent)
     , m_delayedTextChangedTimer {new QTimer(this)}
 {
-    auto *action = new QAction(UIThemeManager::instance()->getIcon(u"edit-find"_s), QString(), this);
+    const auto *themeMgr = UIThemeManager::instance();
+    const QIcon searchIcon = (themeMgr && themeMgr->isModernThemeActive())
+        ? ModernTheme::tintedIcon(u"search"_s, ModernTheme::surfaceTokens(themeMgr->isModernDarkMode()).textMeta, 14)
+        : UIThemeManager::instance()->getIcon(u"edit-find"_s);
+    auto *action = new QAction(searchIcon, QString(), this);
     addAction(action, QLineEdit::LeadingPosition);
 
     setClearButtonEnabled(true);
