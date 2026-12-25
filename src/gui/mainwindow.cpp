@@ -858,8 +858,6 @@ void MainWindow::updateNbTorrents()
 {
     const int count = m_transferListWidget->getSourceModel()->rowCount();
     m_tabs->setTabText(0, tr("Transfers (%1)").arg(count));
-    if (m_headerCountLabel)
-        m_headerCountLabel->setText(QString::number(count));
 }
 
 void MainWindow::on_actionDocumentation_triggered() const
@@ -2307,18 +2305,20 @@ void MainWindow::setupModernShell()
     m_headerTitleLabel = new QLabel(tr("Transfers"), m_modernHeaderBar);
     m_headerTitleLabel->setObjectName(u"modernHeaderTitle"_s);
 
-    m_headerCountLabel = new QLabel(u"0"_s, m_modernHeaderBar);
-    m_headerCountLabel->setObjectName(u"modernHeaderCount"_s);
-
     m_columnFilterComboBox->setFixedWidth(104);
 
-    m_headerCmdBtn = new QPushButton(u"Ctrl+K"_s, m_modernHeaderBar);
-    m_headerCmdBtn->setObjectName(u"modernCmdBtn"_s);
-    m_headerCmdBtn->setCursor(Qt::PointingHandCursor);
-    m_headerCmdBtn->setToolTip(tr("Command Palette (Ctrl+K)"));
-    connect(m_headerCmdBtn, &QPushButton::clicked, this, &MainWindow::openCommandPalette);
+    auto *filterGroupLayout = new QHBoxLayout;
+    filterGroupLayout->setContentsMargins(0, 0, 0, 0);
+    filterGroupLayout->setSpacing(4);
+    filterGroupLayout->addWidget(m_columnFilterEdit);
+    filterGroupLayout->addWidget(m_columnFilterComboBox);
 
-    m_headerAddBtn = new QPushButton(tr("Add"), m_modernHeaderBar);
+    QString addLabel = m_ui->actionOpen->text();
+    addLabel.remove(u'&');
+    addLabel.remove(u"..."_s);
+    addLabel.remove(QChar(0x2026));
+    addLabel = addLabel.trimmed();
+    m_headerAddBtn = new QPushButton(addLabel.isEmpty() ? tr("Add") : addLabel, m_modernHeaderBar);
     m_headerAddBtn->setObjectName(u"modernAddBtn"_s);
     m_headerAddBtn->setCursor(Qt::PointingHandCursor);
     m_headerAddBtn->setIconSize(QSize(14, 14));
@@ -2338,11 +2338,9 @@ void MainWindow::setupModernShell()
 
     headerLayout->addWidget(m_headerMenuBtn);
     headerLayout->addWidget(m_headerTitleLabel);
-    headerLayout->addWidget(m_headerCountLabel);
     headerLayout->addStretch(1);
-    headerLayout->addWidget(m_columnFilterEdit);
-    headerLayout->addWidget(m_columnFilterComboBox);
-    headerLayout->addWidget(m_headerCmdBtn);
+    headerLayout->addLayout(filterGroupLayout);
+    headerLayout->addSpacing(6);
     headerLayout->addWidget(m_headerAddBtn);
     headerLayout->addWidget(m_headerInspectorBtn);
 
@@ -2440,8 +2438,6 @@ void MainWindow::updateModernHeaderAndRail()
             m_headerTitleLabel->setText(tr("Transfers"));
     }
 
-    if (m_headerCountLabel)
-        m_headerCountLabel->setVisible(isTransfers);
     if (m_columnFilterEdit)
         m_columnFilterEdit->setVisible(isTransfers);
     if (m_columnFilterComboBox)

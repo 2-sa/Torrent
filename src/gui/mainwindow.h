@@ -273,8 +273,6 @@ private:
     QToolButton *m_railSettingsBtn = nullptr;
     QToolButton *m_headerMenuBtn = nullptr;
     QLabel *m_headerTitleLabel = nullptr;
-    QLabel *m_headerCountLabel = nullptr;
-    QPushButton *m_headerCmdBtn = nullptr;
     QPushButton *m_headerAddBtn = nullptr;
     QToolButton *m_headerInspectorBtn = nullptr;
     QPointer<SearchWidget> m_searchWidget;

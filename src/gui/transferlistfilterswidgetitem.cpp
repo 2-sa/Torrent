@@ -35,6 +35,8 @@
 #include <QStyleOptionViewItem>
 #include <QVBoxLayout>
 
+#include "uithememanager.h"
+
 namespace
 {
     class ArrowCheckBox final : public QCheckBox
@@ -68,8 +70,11 @@ TransferListFiltersWidgetItem::TransferListFiltersWidgetItem(const QString &capt
     , m_filterWidget {filterWidget}
 {
     QFont font;
-    font.setBold(true);
-    font.setCapitalization(QFont::AllUppercase);
+    if (!UIThemeManager::instance()->isModernThemeActive())
+    {
+        font.setBold(true);
+        font.setCapitalization(QFont::AllUppercase);
+    }
     m_caption->setFont(font);
 
     auto *layout = new QVBoxLayout(this);

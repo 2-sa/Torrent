@@ -44,6 +44,7 @@
 #include "base/utils/fs.h"
 #include "base/utils/misc.h"
 #include "base/utils/string.h"
+#include "moderntheme.h"
 #include "uithememanager.h"
 
 using namespace Qt::Literals::StringLiterals;
@@ -565,6 +566,34 @@ QVariant TransferListModel::data(const QModelIndex &index, const int role) const
     switch (role)
     {
     case Qt::ForegroundRole:
+        if (const auto *themeMgr = UIThemeManager::instance(); themeMgr && themeMgr->isModernThemeActive())
+        {
+            const ModernTheme::SurfaceTokens surfaces = ModernTheme::surfaceTokens(themeMgr->isModernDarkMode());
+            const BitTorrent::TorrentState state = torrent->state();
+            const bool isErr = (state == BitTorrent::TorrentState::Error) || (state == BitTorrent::TorrentState::MissingFiles);
+            const bool isDownloading = (state == BitTorrent::TorrentState::Downloading)
+                || (state == BitTorrent::TorrentState::ForcedDownloading)
+                || (state == BitTorrent::TorrentState::DownloadingMetadata)
+                || (state == BitTorrent::TorrentState::ForcedDownloadingMetadata);
+
+            switch (index.column())
+            {
+            case TR_NAME:
+                return isErr ? surfaces.danger : surfaces.textPrimary;
+            case TR_STATUS:
+                if (isErr)
+                    return surfaces.danger;
+                if (isDownloading)
+                    return ModernTheme::accentById(themeMgr->modernAccentId()).base;
+                return surfaces.textSecondary;
+            case TR_DLSPEED:
+                return (torrent->downloadPayloadRate() > 0) ? surfaces.textPrimary : surfaces.textMeta;
+            case TR_UPSPEED:
+                return (torrent->uploadPayloadRate() > 0) ? surfaces.textPrimary : surfaces.textMeta;
+            default:
+                return surfaces.textSecondary;
+            }
+        }
         if (m_useTorrentStatesColors)
             return m_stateThemeColors.value(torrent->state());
         break;
@@ -575,6 +604,8 @@ QVariant TransferListModel::data(const QModelIndex &index, const int role) const
     case AdditionalUnderlyingDataRole:
         return internalValue(torrent, index.column(), true);
     case Qt::DecorationRole:
+        if (const auto *themeMgr = UIThemeManager::instance(); themeMgr && themeMgr->isModernThemeActive())
+            return {};
         if (index.column() == TR_NAME)
             return getIconByState(torrent->state());
         break;

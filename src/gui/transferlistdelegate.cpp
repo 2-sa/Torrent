@@ -152,15 +152,6 @@ void TransferListDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
         {
             const ModernTheme::SurfaceTokens surfaces = ModernTheme::surfaceTokens(themeMgr->isModernDarkMode());
             painter->fillRect(QRect(option.rect.left(), option.rect.bottom(), option.rect.width(), 1), surfaces.border);
-            if ((index.column() == TransferListModel::TR_NAME) && option.state.testFlag(QStyle::State_Selected))
-            {
-                const ModernTheme::AccentSpec accent = ModernTheme::accentById(themeMgr->modernAccentId());
-                const bool isRtl = (option.direction == Qt::RightToLeft);
-                const QRect stripeRect = isRtl
-                    ? QRect(option.rect.right() - 1, option.rect.top(), 2, option.rect.height())
-                    : QRect(option.rect.left(), option.rect.top(), 2, option.rect.height());
-                painter->fillRect(stripeRect, accent.base);
-            }
         }
         break;
     }

@@ -45,6 +45,7 @@
 #include "base/unicodestrings.h"
 #include "gui/desktopintegration.h"
 #include "gui/mainwindow.h"
+#include "gui/uithememanager.h"
 #include "interfaces/iguiapplication.h"
 
 namespace
@@ -227,15 +228,29 @@ AdvancedSettings::AdvancedSettings(IGUIApplication *app, QWidget *parent)
     setColumnCount(COL_COUNT);
     const QStringList header = {tr("Setting"), tr("Value", "Value set for this setting")};
     setHorizontalHeaderLabels(header);
+    const bool modernTheme = UIThemeManager::instance()->isModernThemeActive();
     // row
     setRowCount(ROW_COUNT);
     verticalHeader()->setVisible(false);
+    if (modernTheme)
+    {
+        setFrameShape(QFrame::NoFrame);
+        setShowGrid(false);
+        verticalHeader()->setMinimumSectionSize(36);
+        verticalHeader()->setDefaultSectionSize(38);
+        setAlternatingRowColors(false);
+    }
+    else
+    {
+        setAlternatingRowColors(true);
+    }
     // etc.
-    setAlternatingRowColors(true);
     setSelectionMode(QAbstractItemView::NoSelection);
     setEditTriggers(QAbstractItemView::NoEditTriggers);
     // Load settings
     loadAdvancedSettings();
+    if (modernTheme)
+        resizeRowsToContents();
     resizeColumnToContents(0);
     horizontalHeader()->setStretchLastSection(true);
 }

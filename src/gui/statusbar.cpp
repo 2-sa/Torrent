@@ -45,19 +45,17 @@ namespace
 {
     QWidget *createSeparator(QWidget *parent)
     {
-        auto *separator = new QFrame(parent);
-        separator->setFrameStyle(QFrame::VLine);
         if (UIThemeManager::instance()->isModernThemeActive())
         {
-            separator->setFrameShadow(QFrame::Plain);
-            separator->setFixedWidth(1);
+            auto *spacer = new QWidget(parent);
+            spacer->setFixedWidth(10);
+            return spacer;
         }
-        else
-        {
+        auto *separator = new QFrame(parent);
+        separator->setFrameStyle(QFrame::VLine);
 #ifndef Q_OS_MACOS
-            separator->setFrameShadow(QFrame::Raised);
+        separator->setFrameShadow(QFrame::Raised);
 #endif
-        }
         return separator;
     }
 
@@ -69,7 +67,7 @@ namespace
         button->setFocusPolicy(Qt::NoFocus);
         if (UIThemeManager::instance()->isModernThemeActive())
         {
-            button->setMinimumWidth(160);
+            button->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
         }
         else
         {
@@ -85,6 +83,8 @@ StatusBar::StatusBar(QWidget *parent)
 {
     if (UIThemeManager::instance()->isModernThemeActive())
     {
+        setContentsMargins(6, 0, 6, 0);
+        setFixedHeight(30);
 #ifndef Q_OS_MACOS
         setStyleSheet(u"QStatusBar::item { border: none; }"_s);
 #endif

@@ -224,6 +224,8 @@ QVariant CategoryFilterModel::data(const QModelIndex &index, int role) const
 
     if ((index.column() == 0) && (role == Qt::DecorationRole))
     {
+        if (UIThemeManager::instance()->isModernThemeActive())
+            return {};
         return UIThemeManager::instance()->getIcon(u"view-categories"_s, u"inode-directory"_s);
     }
 

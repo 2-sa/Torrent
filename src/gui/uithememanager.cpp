@@ -31,11 +31,13 @@
 #include "uithememanager.h"
 
 #include <QApplication>
+#include <QEvent>
 #include <QPalette>
 #include <QPixmapCache>
 #include <QResource>
 #include <QStyle>
 #include <QStyleHints>
+#include <QWidget>
 
 #include "base/logger.h"
 #include "base/path.h"
@@ -137,6 +139,18 @@ UIThemeManager::UIThemeManager()
     {
         applyModernTheme();
     }
+
+    qApp->installEventFilter(this);
+}
+
+bool UIThemeManager::eventFilter(QObject *watched, QEvent *event)
+{
+    if (isModernThemeActive() && ((event->type() == QEvent::Show) || (event->type() == QEvent::WinIdChange)))
+    {
+        if (auto *widget = qobject_cast<QWidget *>(watched); widget && widget->isWindow())
+            ModernTheme::applyWindowTitleBarTheme(widget, isModernDarkMode());
+    }
+    return QObject::eventFilter(watched, event);
 }
 
 UIThemeManager *UIThemeManager::instance()

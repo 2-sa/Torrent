@@ -181,28 +181,16 @@ OptionsDialog::OptionsDialog(IGUIApplication *app, QWidget *parent)
     m_ui->hsplitter->setCollapsible(0, false);
     m_ui->hsplitter->setCollapsible(1, false);
 
-    // Main icons
-    m_ui->tabSelection->item(TAB_UI)->setIcon(UIThemeManager::instance()->getIcon(u"preferences-desktop"_s));
-    m_ui->tabSelection->item(TAB_BITTORRENT)->setIcon(UIThemeManager::instance()->getIcon(u"preferences-bittorrent"_s, u"preferences-system-network"_s));
-    m_ui->tabSelection->item(TAB_CONNECTION)->setIcon(UIThemeManager::instance()->getIcon(u"network-connect"_s, u"network-wired"_s));
-    m_ui->tabSelection->item(TAB_DOWNLOADS)->setIcon(UIThemeManager::instance()->getIcon(u"download"_s, u"folder-download"_s));
-    m_ui->tabSelection->item(TAB_SPEED)->setIcon(UIThemeManager::instance()->getIcon(u"speedometer"_s, u"chronometer"_s));
-    m_ui->tabSelection->item(TAB_RSS)->setIcon(UIThemeManager::instance()->getIcon(u"application-rss"_s, u"application-rss+xml"_s));
-    m_ui->tabSelection->item(TAB_SEARCH)->setIcon(UIThemeManager::instance()->getIcon(u"edit-find"_s));
 #ifdef DISABLE_WEBUI
     m_ui->tabSelection->item(TAB_WEBUI)->setHidden(true);
-#else
-    m_ui->tabSelection->item(TAB_WEBUI)->setIcon(UIThemeManager::instance()->getIcon(u"preferences-webui"_s, u"network-server"_s));
 #endif
-    m_ui->tabSelection->item(TAB_ADVANCED)->setIcon(UIThemeManager::instance()->getIcon(u"preferences-advanced"_s, u"preferences-other"_s));
 
     if (UIThemeManager::instance()->isModernThemeActive())
     {
         m_ui->tabSelection->setViewMode(QListView::ListMode);
-        m_ui->tabSelection->setIconSize(QSize(16, 16));
         m_ui->tabSelection->setSpacing(2);
-        m_ui->tabSelection->setMinimumWidth(176);
-        m_ui->tabSelection->setMaximumWidth(220);
+        m_ui->tabSelection->setMinimumWidth(172);
+        m_ui->tabSelection->setMaximumWidth(200);
         for (int i = 0; i < m_ui->tabSelection->count(); ++i)
             m_ui->tabSelection->item(i)->setSizeHint(QSize(160, 34));
 
@@ -210,6 +198,19 @@ OptionsDialog::OptionsDialog(IGUIApplication *app, QWidget *parent)
     }
     else
     {
+        // Main icons
+        m_ui->tabSelection->item(TAB_UI)->setIcon(UIThemeManager::instance()->getIcon(u"preferences-desktop"_s));
+        m_ui->tabSelection->item(TAB_BITTORRENT)->setIcon(UIThemeManager::instance()->getIcon(u"preferences-bittorrent"_s, u"preferences-system-network"_s));
+        m_ui->tabSelection->item(TAB_CONNECTION)->setIcon(UIThemeManager::instance()->getIcon(u"network-connect"_s, u"network-wired"_s));
+        m_ui->tabSelection->item(TAB_DOWNLOADS)->setIcon(UIThemeManager::instance()->getIcon(u"download"_s, u"folder-download"_s));
+        m_ui->tabSelection->item(TAB_SPEED)->setIcon(UIThemeManager::instance()->getIcon(u"speedometer"_s, u"chronometer"_s));
+        m_ui->tabSelection->item(TAB_RSS)->setIcon(UIThemeManager::instance()->getIcon(u"application-rss"_s, u"application-rss+xml"_s));
+        m_ui->tabSelection->item(TAB_SEARCH)->setIcon(UIThemeManager::instance()->getIcon(u"edit-find"_s));
+#ifndef DISABLE_WEBUI
+        m_ui->tabSelection->item(TAB_WEBUI)->setIcon(UIThemeManager::instance()->getIcon(u"preferences-webui"_s, u"network-server"_s));
+#endif
+        m_ui->tabSelection->item(TAB_ADVANCED)->setIcon(UIThemeManager::instance()->getIcon(u"preferences-advanced"_s, u"preferences-other"_s));
+
         // set uniform size for all icons
         int maxHeight = -1;
         for (int i = 0; i < m_ui->tabSelection->count(); ++i)
@@ -261,6 +262,8 @@ OptionsDialog::OptionsDialog(IGUIApplication *app, QWidget *parent)
 
     if (const QSize dialogSize = m_storeDialogSize; dialogSize.isValid())
         resize(dialogSize);
+    else if (UIThemeManager::instance()->isModernThemeActive())
+        resize(900, 620);
 }
 
 OptionsDialog::~OptionsDialog()
@@ -2349,7 +2352,8 @@ void OptionsDialog::setupModernAppearanceControls()
     auto *modernGroup = new QGroupBox(tr("Modern Appearance"), interfaceContainer);
     auto *formLayout = new QFormLayout(modernGroup);
 
-    m_checkModernTheme = new QCheckBox(tr("Use built-in Modern UI theme (restart for shell layout changes)"), modernGroup);
+    m_checkModernTheme = new QCheckBox(tr("Use modern theme"), modernGroup);
+    m_checkModernTheme->setToolTip(tr("Restart qBittorrent to apply layout changes."));
     m_comboModernAccent = new QComboBox(modernGroup);
     m_comboRowDensity = new QComboBox(modernGroup);
 
@@ -2385,7 +2389,7 @@ void OptionsDialog::setupModernAppearanceControls()
 
     formLayout->addRow(m_checkModernTheme);
     formLayout->addRow(tr("Accent color:"), m_comboModernAccent);
-    formLayout->addRow(tr("Transfer list density:"), m_comboRowDensity);
+    formLayout->addRow(tr("Row density:"), m_comboRowDensity);
 
     const int insertIdx = interfaceLayout->indexOf(m_ui->checkUseCustomTheme);
     if (insertIdx >= 0)

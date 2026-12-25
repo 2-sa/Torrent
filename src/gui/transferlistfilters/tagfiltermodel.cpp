@@ -122,6 +122,8 @@ QVariant TagFilterModel::data(const QModelIndex &index, int role) const
     switch (role)
     {
     case Qt::DecorationRole:
+        if (UIThemeManager::instance()->isModernThemeActive())
+            return {};
         return UIThemeManager::instance()->getIcon(u"tags"_s, u"inode-directory"_s);
     case Qt::DisplayRole:
         return u"%1 (%2)"_s.arg(displayName(), QString::number(item.torrentsCount()));
