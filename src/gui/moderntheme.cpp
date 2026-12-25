@@ -417,24 +417,20 @@ PropertiesWidget {
     background-color: @PLANE1@;
     border: none;
 }
-PropTabBar {
-    background-color: @PLANE1@;
-    border-bottom: 1px solid @BORDER@;
-    spacing: 2px;
-}
-PropTabBar QPushButton {
+QPushButton[modernPropTab="true"] {
     background: transparent;
     color: @TEXT2@;
     border: none;
     border-bottom: 2px solid transparent;
     border-radius: 0px;
-    padding: 7px 10px;
+    padding: 7px 9px;
     font-weight: 500;
 }
-PropTabBar QPushButton:hover {
+QPushButton[modernPropTab="true"]:hover {
     color: @TEXT1@;
+    background: transparent;
 }
-PropTabBar QPushButton:checked {
+QPushButton[modernPropTab="true"][modernPropTabActive="true"] {
     color: @TEXT1@;
     border-bottom: 2px solid @ACCENT@;
     font-weight: 600;

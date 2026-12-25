@@ -77,10 +77,20 @@ PropertiesWidget::PropertiesWidget(QWidget *parent)
 
     m_state = VISIBLE;
 
+    const bool modernTheme = UIThemeManager::instance()->isModernThemeActive();
+
     // Torrent content filtering
     m_contentFilterLine = new LineEdit(this);
     m_contentFilterLine->setPlaceholderText(tr("Filter files..."));
-    m_contentFilterLine->setFixedWidth(300);
+    if (modernTheme)
+    {
+        m_contentFilterLine->setMinimumWidth(120);
+        m_contentFilterLine->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    }
+    else
+    {
+        m_contentFilterLine->setFixedWidth(300);
+    }
     m_contentFilterLine->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_contentFilterLine, &QWidget::customContextMenuRequested, this, &PropertiesWidget::showContentFilterContextMenu);
     connect(m_contentFilterLine, &LineEdit::textUpdated, this, &PropertiesWidget::setContentFilterPattern);
@@ -129,8 +139,16 @@ PropertiesWidget::PropertiesWidget(QWidget *parent)
     m_ui->vBoxLayoutPeerPage->addWidget(m_peerList);
     // Tab bar
     m_tabBar = new PropTabBar(nullptr);
-    m_tabBar->setContentsMargins(0, 5, 0, 5);
-    m_ui->verticalLayout->addLayout(m_tabBar);
+    if (modernTheme)
+    {
+        m_tabBar->setContentsMargins(8, 6, 8, 4);
+        m_ui->verticalLayout->insertLayout(0, m_tabBar);
+    }
+    else
+    {
+        m_tabBar->setContentsMargins(0, 5, 0, 5);
+        m_ui->verticalLayout->addLayout(m_tabBar);
+    }
     connect(m_tabBar, &PropTabBar::tabChanged, m_ui->stackedProperties, &QStackedWidget::setCurrentIndex);
     connect(m_tabBar, &PropTabBar::tabChanged, this, &PropertiesWidget::saveSettings);
     connect(m_tabBar, &PropTabBar::visibilityToggled, this, &PropertiesWidget::setVisibility);
@@ -172,10 +190,40 @@ void PropertiesWidget::showPiecesDownloaded(bool show)
 
 void PropertiesWidget::setVisibility(const bool visible)
 {
+    auto *hSplitter = qobject_cast<QSplitter *>(parentWidget());
+    if (hSplitter && (hSplitter->orientation() == Qt::Horizontal))
+    {
+        if (!visible && (m_state == VISIBLE))
+        {
+            m_slideSizes = hSplitter->sizes();
+            setVisible(false);
+            m_state = REDUCED;
+            return;
+        }
+
+        if (visible && (m_state == REDUCED))
+        {
+            setVisible(true);
+            m_ui->stackedProperties->setVisible(true);
+            if ((m_slideSizes.size() == 2) && (m_slideSizes.last() > 0))
+            {
+                hSplitter->setSizes(m_slideSizes);
+            }
+            else
+            {
+                const int drawerWidth = 332;
+                const int listWidth = qMax(400, hSplitter->width() - drawerWidth);
+                hSplitter->setSizes({listWidth, drawerWidth});
+            }
+            m_state = VISIBLE;
+            loadDynamicData();
+        }
+        return;
+    }
+
     if (!visible && (m_state == VISIBLE))
     {
         const int tabBarHeight = m_tabBar->geometry().height(); // take height before hiding
-        auto *hSplitter = static_cast<QSplitter *>(parentWidget());
         m_ui->stackedProperties->setVisible(false);
         m_slideSizes = hSplitter->sizes();
         hSplitter->handle(1)->setVisible(false);
@@ -192,7 +240,6 @@ void PropertiesWidget::setVisibility(const bool visible)
     if (visible && (m_state == REDUCED))
     {
         m_ui->stackedProperties->setVisible(true);
-        auto *hSplitter = static_cast<QSplitter *>(parentWidget());
         if (m_handleWidth != -1)
             hSplitter->setHandleWidth(m_handleWidth);
         hSplitter->handle(1)->setDisabled(false);

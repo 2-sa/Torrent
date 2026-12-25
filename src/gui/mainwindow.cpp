@@ -44,6 +44,7 @@
 #include <QDesktopServices>
 #include <QFileDialog>
 #include <QFileSystemWatcher>
+#include <QFrame>
 #include <QLabel>
 #include <QMenu>
 #include <QMessageBox>
@@ -56,7 +57,9 @@
 #include <QSplitter>
 #include <QStatusBar>
 #include <QString>
+#include <QTabBar>
 #include <QTimer>
+#include <QToolButton>
 
 #ifdef Q_OS_WIN
 #include <QCryptographicHash>
@@ -79,6 +82,7 @@
 #include "base/version.h"
 #include "aboutdialog.h"
 #include "autoexpandabledialog.h"
+#include "commandpalettedialog.h"
 #include "cookiesdialog.h"
 #include "desktopintegration.h"
 #include "downloadfromurldialog.h"
@@ -86,6 +90,7 @@
 #include "hidabletabwidget.h"
 #include "interfaces/iguiapplication.h"
 #include "lineedit.h"
+#include "moderntheme.h"
 #include "optionsdialog.h"
 #include "powermanagement/powermanagement.h"
 #include "properties/peerlistwidget.h"
@@ -231,11 +236,13 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     m_tabs = new HidableTabWidget(this);
     connect(m_tabs.data(), &QTabWidget::currentChanged, this, &MainWindow::tabChanged);
 
+    const bool modernTheme = UIThemeManager::instance()->isModernThemeActive();
+
     m_splitter = new QSplitter(Qt::Horizontal, this);
 
-    auto *hSplitter = new QSplitter(Qt::Vertical, this);
-    hSplitter->setChildrenCollapsible(false);
-    hSplitter->setFrameShape(QFrame::NoFrame);
+    m_hSplitter = new QSplitter(modernTheme ? Qt::Horizontal : Qt::Vertical, this);
+    m_hSplitter->setChildrenCollapsible(false);
+    m_hSplitter->setFrameShape(QFrame::NoFrame);
 
     // Torrent filter
     auto *columnFilterSpacer = new QWidget;
@@ -243,7 +250,7 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
 
     m_columnFilterEdit = new LineEdit;
     m_columnFilterEdit->setContextMenuPolicy(Qt::CustomContextMenu);
-    m_columnFilterEdit->setFixedWidth(200);
+    m_columnFilterEdit->setFixedWidth(modernTheme ? 220 : 200);
     m_columnFilterEdit->setPlaceholderText(tr("Filter torrents..."));
     m_columnFilterEdit->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     connect(m_columnFilterEdit, &QWidget::customContextMenuRequested, this, &MainWindow::showFilterContextMenu);
@@ -271,16 +278,23 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     // Transfer List tab
     m_transferListWidget = new TransferListWidget(app, this);
     m_transferListWidget->setAccessibleName(tr("Transfers"));
-    m_propertiesWidget = new PropertiesWidget(hSplitter);
+    m_propertiesWidget = new PropertiesWidget(m_hSplitter);
+    if (modernTheme)
+        m_propertiesWidget->setMinimumWidth(260);
     connect(m_transferListWidget, &TransferListWidget::currentTorrentChanged, m_propertiesWidget, &PropertiesWidget::loadTorrentInfos);
     connect(m_propertiesWidget, &PropertiesWidget::openAdvancedSettingsLinkActivated, this, [this]
     {
         on_actionOptions_triggered();
         m_options->showSpeedWidgetSetting();
     });
-    hSplitter->addWidget(m_transferListWidget);
-    hSplitter->addWidget(m_propertiesWidget);
-    m_splitter->addWidget(hSplitter);
+    m_hSplitter->addWidget(m_transferListWidget);
+    m_hSplitter->addWidget(m_propertiesWidget);
+    if (modernTheme)
+    {
+        m_hSplitter->setStretchFactor(0, 1);
+        m_hSplitter->setStretchFactor(1, 0);
+    }
+    m_splitter->addWidget(m_hSplitter);
     m_splitter->setCollapsible(0, false);
     m_tabs->addTab(m_splitter,
 #ifndef Q_OS_MACOS
@@ -300,15 +314,21 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     }
     connect(m_columnFilterComboBox, &QComboBox::currentIndexChanged, this, &MainWindow::applyTransferListFilter);
     connect(m_columnFilterEdit, &LineEdit::textUpdated, this, &MainWindow::applyTransferListFilter);
-    connect(hSplitter, &QSplitter::splitterMoved, this, &MainWindow::saveSettings);
+    connect(m_hSplitter, &QSplitter::splitterMoved, this, &MainWindow::saveSettings);
     connect(m_splitter, &QSplitter::splitterMoved, this, &MainWindow::saveSplitterSettings);
 
+    if (modernTheme)
+    {
+        setupModernShell();
+    }
+    else
+    {
 #ifdef Q_OS_MACOS
-    // Increase top spacing to avoid tab overlapping
-    m_ui->centralWidgetLayout->addSpacing(8);
+        // Increase top spacing to avoid tab overlapping
+        m_ui->centralWidgetLayout->addSpacing(8);
 #endif
-
-    m_ui->centralWidgetLayout->addWidget(m_tabs);
+        m_ui->centralWidgetLayout->addWidget(m_tabs);
+    }
 
     m_queueSeparator = m_ui->toolBar->insertSeparator(m_ui->actionTopQueuePos);
     m_queueSeparatorMenu = m_ui->menuEdit->insertSeparator(m_ui->actionTopQueuePos);
@@ -838,7 +858,10 @@ void MainWindow::toggleFocusBetweenLineEdits()
 
 void MainWindow::updateNbTorrents()
 {
-    m_tabs->setTabText(0, tr("Transfers (%1)").arg(m_transferListWidget->getSourceModel()->rowCount()));
+    const int count = m_transferListWidget->getSourceModel()->rowCount();
+    m_tabs->setTabText(0, tr("Transfers (%1)").arg(count));
+    if (m_headerCountLabel)
+        m_headerCountLabel->setText(QString::number(count));
 }
 
 void MainWindow::on_actionDocumentation_triggered() const
@@ -848,6 +871,8 @@ void MainWindow::on_actionDocumentation_triggered() const
 
 void MainWindow::tabChanged([[maybe_unused]] const int newTab)
 {
+    updateModernHeaderAndRail();
+
     // We cannot rely on the index newTab
     // because the tab order is undetermined now
     if (m_tabs->currentWidget() == m_splitter)
@@ -960,6 +985,11 @@ void MainWindow::createKeyboardShortcuts()
     connect(switchSearchFilterShortcut, &QShortcut::activated, this, &MainWindow::toggleFocusBetweenLineEdits);
     const auto *switchSearchFilterShortcutAlternative = new QShortcut((Qt::CTRL | Qt::Key_E), m_transferListWidget);
     connect(switchSearchFilterShortcutAlternative, &QShortcut::activated, this, &MainWindow::toggleFocusBetweenLineEdits);
+
+    const auto *commandPaletteShortcut = new QShortcut((Qt::CTRL | Qt::Key_K), this);
+    connect(commandPaletteShortcut, &QShortcut::activated, this, &MainWindow::openCommandPalette);
+    const auto *inspectorShortcut = new QShortcut((Qt::CTRL | Qt::SHIFT | Qt::Key_I), this);
+    connect(inspectorShortcut, &QShortcut::activated, this, &MainWindow::toggleSideInspector);
 
     m_ui->actionDocumentation->setShortcut(QKeySequence::HelpContents);
     m_ui->actionOptions->setShortcut(Qt::ALT | Qt::Key_O);
@@ -1155,6 +1185,22 @@ void MainWindow::showEvent(QShowEvent *e)
         if (m_neverShown)
         {
             m_propertiesWidget->readSettings();
+            if (UIThemeManager::instance()->isModernThemeActive())
+            {
+                ModernTheme::applyWindowTitleBarTheme(this, UIThemeManager::instance()->isModernDarkMode());
+                if (m_hSplitter && (m_hSplitter->orientation() == Qt::Horizontal) && m_propertiesWidget->isVisible())
+                {
+                    const QList<int> sizes = m_hSplitter->sizes();
+                    if ((sizes.size() != 2) || (sizes.last() < 200))
+                    {
+                        const int drawerWidth = 332;
+                        const int listWidth = qMax(400, width() - drawerWidth);
+                        m_hSplitter->setSizes({listWidth, drawerWidth});
+                    }
+                }
+                if (m_headerInspectorBtn)
+                    m_headerInspectorBtn->setChecked(m_propertiesWidget->isVisible());
+            }
             m_neverShown = false;
         }
 
@@ -1442,7 +1488,11 @@ void MainWindow::loadPreferences()
     const Preferences *pref = Preferences::instance();
 
     // General
-    if (pref->isToolbarDisplayed())
+    if (m_modernHeaderBar)
+    {
+        m_ui->toolBar->setVisible(false);
+    }
+    else if (pref->isToolbarDisplayed())
     {
         m_ui->toolBar->setVisible(true);
     }
@@ -2159,3 +2209,344 @@ void MainWindow::managePlugins()
     pluginsDialog->open();
 }
 #endif
+
+void MainWindow::setupModernShell()
+{
+    m_ui->menubar->setVisible(false);
+    m_ui->toolBar->setVisible(false);
+    m_tabs->tabBar()->hide();
+
+    m_ui->centralWidgetLayout->setContentsMargins(0, 0, 0, 0);
+    m_ui->centralWidgetLayout->setSpacing(0);
+
+    auto *shellContainer = new QWidget(this);
+    auto *shellLayout = new QHBoxLayout(shellContainer);
+    shellLayout->setContentsMargins(0, 0, 0, 0);
+    shellLayout->setSpacing(0);
+
+    // 1. Leading Navigation Rail (52px, Plane 0)
+    m_modernNavRail = new QFrame(shellContainer);
+    m_modernNavRail->setObjectName(u"modernNavRail"_s);
+    m_modernNavRail->setFixedWidth(52);
+    auto *railLayout = new QVBoxLayout(m_modernNavRail);
+    railLayout->setContentsMargins(7, 10, 7, 10);
+    railLayout->setSpacing(6);
+    railLayout->setAlignment(Qt::AlignHCenter);
+
+    m_railBrandBtn = new QToolButton(m_modernNavRail);
+    m_railBrandBtn->setFixedSize(36, 36);
+    m_railBrandBtn->setIconSize(QSize(30, 30));
+    m_railBrandBtn->setAutoRaise(true);
+    m_railBrandBtn->setCursor(Qt::PointingHandCursor);
+    m_railBrandBtn->setToolTip(u"qBittorrent"_s);
+    m_railBrandBtn->setStyleSheet(u"QToolButton { border: none; background: transparent; padding: 0px; }"_s);
+    connect(m_railBrandBtn, &QToolButton::clicked, this, &MainWindow::displayTransferTab);
+    railLayout->addWidget(m_railBrandBtn, 0, Qt::AlignHCenter);
+
+    auto *railDivider = new QFrame(m_modernNavRail);
+    railDivider->setFixedSize(24, 1);
+    railDivider->setStyleSheet(u"background-color: rgba(255, 255, 255, 0.08); border: none;"_s);
+    railLayout->addWidget(railDivider, 0, Qt::AlignHCenter);
+
+    const auto makeRailButton = [this](const QString &tooltip, const bool checkable) -> QToolButton *
+    {
+        auto *btn = new QToolButton(m_modernNavRail);
+        btn->setProperty("modernRailButton", true);
+        btn->setFixedSize(36, 36);
+        btn->setIconSize(QSize(18, 18));
+        btn->setCheckable(checkable);
+        btn->setAutoRaise(true);
+        btn->setCursor(Qt::PointingHandCursor);
+        btn->setToolTip(tooltip);
+        return btn;
+    };
+
+    m_railTransfersBtn = makeRailButton(tr("Transfers"), true);
+    m_railSearchBtn = makeRailButton(tr("Search"), true);
+    m_railRssBtn = makeRailButton(tr("RSS"), true);
+    m_railLogBtn = makeRailButton(tr("Execution Log"), true);
+    m_railSettingsBtn = makeRailButton(tr("Preferences"), false);
+
+    connect(m_railTransfersBtn, &QToolButton::clicked, this, &MainWindow::displayTransferTab);
+    connect(m_railSearchBtn, &QToolButton::clicked, this, qOverload<>(&MainWindow::displaySearchTab));
+    connect(m_railRssBtn, &QToolButton::clicked, this, qOverload<>(&MainWindow::displayRSSTab));
+    connect(m_railLogBtn, &QToolButton::clicked, this, &MainWindow::displayExecutionLogTab);
+    connect(m_railSettingsBtn, &QToolButton::clicked, this, &MainWindow::on_actionOptions_triggered);
+
+    railLayout->addWidget(m_railTransfersBtn, 0, Qt::AlignHCenter);
+    railLayout->addWidget(m_railSearchBtn, 0, Qt::AlignHCenter);
+    railLayout->addWidget(m_railRssBtn, 0, Qt::AlignHCenter);
+    railLayout->addWidget(m_railLogBtn, 0, Qt::AlignHCenter);
+    railLayout->addStretch(1);
+    railLayout->addWidget(m_railSettingsBtn, 0, Qt::AlignHCenter);
+
+    // 2. Inner Frame (Plane 1) holding Top Header Bar + Tab Stack
+    auto *innerFrame = new QFrame(shellContainer);
+    innerFrame->setObjectName(u"modernInnerFrame"_s);
+    auto *innerLayout = new QVBoxLayout(innerFrame);
+    innerLayout->setContentsMargins(0, 0, 0, 0);
+    innerLayout->setSpacing(0);
+
+    m_modernHeaderBar = new QFrame(innerFrame);
+    m_modernHeaderBar->setObjectName(u"modernHeaderBar"_s);
+    m_modernHeaderBar->setFixedHeight(48);
+    auto *headerLayout = new QHBoxLayout(m_modernHeaderBar);
+    headerLayout->setContentsMargins(12, 0, 12, 0);
+    headerLayout->setSpacing(8);
+
+    m_headerMenuBtn = new QToolButton(m_modernHeaderBar);
+    m_headerMenuBtn->setProperty("modernIconBtn", true);
+    m_headerMenuBtn->setFixedSize(30, 30);
+    m_headerMenuBtn->setIconSize(QSize(16, 16));
+    m_headerMenuBtn->setAutoRaise(true);
+    m_headerMenuBtn->setCursor(Qt::PointingHandCursor);
+    m_headerMenuBtn->setToolTip(tr("Menu"));
+    connect(m_headerMenuBtn, &QToolButton::clicked, this, &MainWindow::showClassicMenuPopup);
+
+    m_headerTitleLabel = new QLabel(tr("Transfers"), m_modernHeaderBar);
+    m_headerTitleLabel->setObjectName(u"modernHeaderTitle"_s);
+
+    m_headerCountLabel = new QLabel(u"0"_s, m_modernHeaderBar);
+    m_headerCountLabel->setObjectName(u"modernHeaderCount"_s);
+
+    m_headerCmdBtn = new QPushButton(u"Ctrl+K"_s, m_modernHeaderBar);
+    m_headerCmdBtn->setObjectName(u"modernCmdBtn"_s);
+    m_headerCmdBtn->setCursor(Qt::PointingHandCursor);
+    m_headerCmdBtn->setToolTip(tr("Command Palette (Ctrl+K)"));
+    connect(m_headerCmdBtn, &QPushButton::clicked, this, &MainWindow::openCommandPalette);
+
+    m_headerAddBtn = new QPushButton(tr("Add"), m_modernHeaderBar);
+    m_headerAddBtn->setObjectName(u"modernAddBtn"_s);
+    m_headerAddBtn->setCursor(Qt::PointingHandCursor);
+    m_headerAddBtn->setIconSize(QSize(14, 14));
+    m_headerAddBtn->setToolTip(m_ui->actionOpen->text());
+    connect(m_headerAddBtn, &QPushButton::clicked, this, &MainWindow::on_actionOpen_triggered);
+
+    m_headerInspectorBtn = new QToolButton(m_modernHeaderBar);
+    m_headerInspectorBtn->setProperty("modernIconBtn", true);
+    m_headerInspectorBtn->setFixedSize(30, 30);
+    m_headerInspectorBtn->setIconSize(QSize(16, 16));
+    m_headerInspectorBtn->setCheckable(true);
+    m_headerInspectorBtn->setChecked(true);
+    m_headerInspectorBtn->setAutoRaise(true);
+    m_headerInspectorBtn->setCursor(Qt::PointingHandCursor);
+    m_headerInspectorBtn->setToolTip(tr("Toggle Details Inspector (Ctrl+Shift+I)"));
+    connect(m_headerInspectorBtn, &QToolButton::clicked, this, &MainWindow::toggleSideInspector);
+
+    headerLayout->addWidget(m_headerMenuBtn);
+    headerLayout->addWidget(m_headerTitleLabel);
+    headerLayout->addWidget(m_headerCountLabel);
+    headerLayout->addStretch(1);
+    headerLayout->addWidget(m_columnFilterEdit);
+    headerLayout->addWidget(m_columnFilterComboBox);
+    headerLayout->addWidget(m_headerCmdBtn);
+    headerLayout->addWidget(m_headerAddBtn);
+    headerLayout->addWidget(m_headerInspectorBtn);
+
+    innerLayout->addWidget(m_modernHeaderBar);
+    innerLayout->addWidget(m_tabs, 1);
+
+    shellLayout->addWidget(m_modernNavRail);
+    shellLayout->addWidget(innerFrame, 1);
+
+    m_ui->centralWidgetLayout->addWidget(shellContainer);
+
+    connect(m_propertiesWidget->tabBar(), &PropTabBar::visibilityToggled, this, [this](const bool visible)
+    {
+        if (m_headerInspectorBtn)
+            m_headerInspectorBtn->setChecked(visible);
+    });
+
+    connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this]()
+    {
+        refreshModernShellIcons();
+        ModernTheme::applyWindowTitleBarTheme(this, UIThemeManager::instance()->isModernDarkMode());
+    });
+
+    refreshModernShellIcons();
+    updateModernHeaderAndRail();
+}
+
+void MainWindow::refreshModernShellIcons()
+{
+    if (!m_modernNavRail)
+        return;
+
+    const auto *themeMgr = UIThemeManager::instance();
+    const bool dark = themeMgr->isModernDarkMode();
+    const ModernTheme::SurfaceTokens surfaces = ModernTheme::surfaceTokens(dark);
+    const ModernTheme::AccentSpec accent = ModernTheme::accentById(themeMgr->modernAccentId());
+    const bool rtl = (layoutDirection() == Qt::RightToLeft);
+
+    if (m_railBrandBtn)
+        m_railBrandBtn->setIcon(ModernTheme::brandMarkIcon(accent, dark, 28));
+    if (m_railTransfersBtn)
+        m_railTransfersBtn->setIcon(ModernTheme::tintedIcon(u"transfers"_s, surfaces.textSecondary, 18));
+    if (m_railSearchBtn)
+        m_railSearchBtn->setIcon(ModernTheme::tintedIcon(u"search"_s, surfaces.textSecondary, 18));
+    if (m_railRssBtn)
+        m_railRssBtn->setIcon(ModernTheme::tintedIcon(u"rss"_s, surfaces.textSecondary, 18));
+    if (m_railLogBtn)
+        m_railLogBtn->setIcon(ModernTheme::tintedIcon(u"log"_s, surfaces.textSecondary, 18));
+    if (m_railSettingsBtn)
+        m_railSettingsBtn->setIcon(ModernTheme::tintedIcon(u"settings"_s, surfaces.textSecondary, 18));
+
+    if (m_headerMenuBtn)
+        m_headerMenuBtn->setIcon(ModernTheme::tintedIcon(u"menu"_s, surfaces.textSecondary, 16));
+    if (m_headerAddBtn)
+        m_headerAddBtn->setIcon(ModernTheme::tintedIcon(u"plus"_s, accent.foreground, 14));
+    if (m_headerInspectorBtn)
+        m_headerInspectorBtn->setIcon(ModernTheme::tintedIcon(u"inspector"_s, surfaces.textSecondary, 16, rtl));
+}
+
+void MainWindow::updateModernHeaderAndRail()
+{
+    if (!m_modernNavRail)
+        return;
+
+    QWidget *current = m_tabs ? m_tabs->currentWidget() : nullptr;
+    const bool isTransfers = (current == m_splitter);
+    const bool isSearch = (m_searchWidget && (current == m_searchWidget));
+    const bool isRss = (m_rssWidget && (current == m_rssWidget));
+    const bool isLog = (m_executionLog && (current == m_executionLog));
+
+    if (m_railTransfersBtn)
+        m_railTransfersBtn->setChecked(isTransfers);
+    if (m_railSearchBtn)
+        m_railSearchBtn->setChecked(isSearch);
+    if (m_railRssBtn)
+        m_railRssBtn->setChecked(isRss);
+    if (m_railLogBtn)
+        m_railLogBtn->setChecked(isLog);
+
+    if (m_headerTitleLabel)
+    {
+        if (isSearch)
+            m_headerTitleLabel->setText(tr("Search"));
+        else if (isRss)
+            m_headerTitleLabel->setText(tr("RSS"));
+        else if (isLog)
+            m_headerTitleLabel->setText(tr("Execution Log"));
+        else
+            m_headerTitleLabel->setText(tr("Transfers"));
+    }
+
+    if (m_headerCountLabel)
+        m_headerCountLabel->setVisible(isTransfers);
+    if (m_columnFilterEdit)
+        m_columnFilterEdit->setVisible(isTransfers);
+    if (m_columnFilterComboBox)
+        m_columnFilterComboBox->setVisible(isTransfers);
+    if (m_headerInspectorBtn)
+        m_headerInspectorBtn->setVisible(isTransfers);
+}
+
+void MainWindow::toggleSideInspector()
+{
+    if (!m_propertiesWidget)
+        return;
+
+    const bool show = !m_propertiesWidget->isVisible();
+    m_propertiesWidget->setVisibility(show);
+    if (m_headerInspectorBtn)
+        m_headerInspectorBtn->setChecked(show);
+}
+
+void MainWindow::showClassicMenuPopup()
+{
+    QMenu menu(this);
+    for (QAction *action : asConst(m_ui->menubar->actions()))
+    {
+        if (action->isVisible())
+            menu.addAction(action);
+    }
+
+    if (m_headerMenuBtn)
+        menu.exec(m_headerMenuBtn->mapToGlobal(QPoint(0, m_headerMenuBtn->height() + 4)));
+    else
+        menu.exec(QCursor::pos());
+}
+
+void MainWindow::openCommandPalette()
+{
+    QList<CommandPaletteDialog::CommandEntry> entries;
+
+    const auto addActionEntry = [&entries](QAction *action)
+    {
+        if (!action || !action->isEnabled())
+            return;
+        QString label = action->text();
+        label.remove(u'&');
+        if (label.isEmpty())
+            return;
+        entries.append({
+            .label = label,
+            .shortcutText = action->shortcut().toString(QKeySequence::NativeText),
+            .callback = [action]() { action->trigger(); }
+        });
+    };
+
+    addActionEntry(m_ui->actionOpen);
+    addActionEntry(m_ui->actionDownloadFromURL);
+    addActionEntry(m_ui->actionCreateTorrent);
+    addActionEntry(m_ui->actionStart);
+    addActionEntry(m_ui->actionStop);
+    addActionEntry(m_ui->actionPauseSession);
+    addActionEntry(m_ui->actionResumeSession);
+    addActionEntry(m_ui->actionUseAlternativeSpeedLimits);
+    addActionEntry(m_ui->actionSetGlobalSpeedLimits);
+    addActionEntry(m_ui->actionOptions);
+    addActionEntry(m_ui->actionStatistics);
+    addActionEntry(m_ui->actionShowFiltersSidebar);
+
+    entries.append({
+        .label = tr("Toggle Details Inspector"),
+        .shortcutText = QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_I).toString(QKeySequence::NativeText),
+        .callback = [this]() { toggleSideInspector(); }
+    });
+    entries.append({
+        .label = tr("View: Transfers"),
+        .shortcutText = QKeySequence(Qt::ALT | Qt::Key_1).toString(QKeySequence::NativeText),
+        .callback = [this]() { displayTransferTab(); }
+    });
+    entries.append({
+        .label = tr("View: Search"),
+        .shortcutText = QKeySequence(Qt::ALT | Qt::Key_2).toString(QKeySequence::NativeText),
+        .callback = [this]() { displaySearchTab(); }
+    });
+    entries.append({
+        .label = tr("View: RSS"),
+        .shortcutText = QKeySequence(Qt::ALT | Qt::Key_3).toString(QKeySequence::NativeText),
+        .callback = [this]() { displayRSSTab(); }
+    });
+    entries.append({
+        .label = tr("View: Execution Log"),
+        .shortcutText = QKeySequence(Qt::ALT | Qt::Key_4).toString(QKeySequence::NativeText),
+        .callback = [this]() { displayExecutionLogTab(); }
+    });
+
+    // Include active torrents for quick jump
+    const QList<BitTorrent::Torrent *> torrents = BitTorrent::Session::instance()->torrents();
+    const qsizetype maxTorrents = qMin<qsizetype>(torrents.size(), 100);
+    for (qsizetype i = 0; i < maxTorrents; ++i)
+    {
+        BitTorrent::Torrent *torrent = torrents.at(i);
+        const QString name = torrent->name();
+        entries.append({
+            .label = name,
+            .shortcutText = tr("Torrent"),
+            .callback = [this, name]()
+            {
+                displayTransferTab();
+                if (m_columnFilterEdit)
+                    m_columnFilterEdit->setText(name);
+            }
+        });
+    }
+
+    auto *palette = new CommandPaletteDialog(this);
+    palette->setAttribute(Qt::WA_DeleteOnClose);
+    palette->setEntries(entries);
+    palette->openAndFocus();
+}
+

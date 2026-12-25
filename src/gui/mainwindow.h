@@ -41,10 +41,14 @@
 class QCloseEvent;
 class QComboBox;
 class QFileSystemWatcher;
+class QFrame;
+class QLabel;
+class QPushButton;
 class QSplitter;
 class QString;
 class QTabWidget;
 class QTimer;
+class QToolButton;
 
 class AboutDialog;
 class DownloadFromURLDialog;
@@ -205,6 +209,12 @@ private:
     void applyTransferListFilter();
     void refreshWindowTitle();
     void refreshTrayIconTooltip();
+    void setupModernShell();
+    void refreshModernShellIcons();
+    void updateModernHeaderAndRail();
+    void toggleSideInspector();
+    void openCommandPalette();
+    void showClassicMenuPopup();
 
 #ifdef Q_OS_WIN
     void installPython();
@@ -252,6 +262,21 @@ private:
     QAction *m_queueSeparator = nullptr;
     QAction *m_queueSeparatorMenu = nullptr;
     QSplitter *m_splitter = nullptr;
+    QSplitter *m_hSplitter = nullptr;
+    QFrame *m_modernNavRail = nullptr;
+    QFrame *m_modernHeaderBar = nullptr;
+    QToolButton *m_railBrandBtn = nullptr;
+    QToolButton *m_railTransfersBtn = nullptr;
+    QToolButton *m_railSearchBtn = nullptr;
+    QToolButton *m_railRssBtn = nullptr;
+    QToolButton *m_railLogBtn = nullptr;
+    QToolButton *m_railSettingsBtn = nullptr;
+    QToolButton *m_headerMenuBtn = nullptr;
+    QLabel *m_headerTitleLabel = nullptr;
+    QLabel *m_headerCountLabel = nullptr;
+    QPushButton *m_headerCmdBtn = nullptr;
+    QPushButton *m_headerAddBtn = nullptr;
+    QToolButton *m_headerInspectorBtn = nullptr;
     QPointer<SearchWidget> m_searchWidget;
     QPointer<RSSWidget> m_rssWidget;
     QPointer<ExecutionLogWidget> m_executionLog;

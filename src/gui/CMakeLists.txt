@@ -49,6 +49,7 @@ add_library(qbt_gui STATIC
     banlistoptionsdialog.h
     color.h
     colorscheme.h
+    commandpalettedialog.h
     cookiesdialog.h
     cookiesmodel.h
     deletionconfirmationdialog.h
@@ -159,6 +160,7 @@ add_library(qbt_gui STATIC
     advancedsettings.cpp
     autoexpandabledialog.cpp
     banlistoptionsdialog.cpp
+    commandpalettedialog.cpp
     cookiesdialog.cpp
     cookiesmodel.cpp
     deletionconfirmationdialog.cpp
