@@ -191,7 +191,7 @@ void PropertiesWidget::showPiecesDownloaded(bool show)
 void PropertiesWidget::setVisibility(const bool visible)
 {
     auto *hSplitter = qobject_cast<QSplitter *>(parentWidget());
-    if (hSplitter && (hSplitter->orientation() == Qt::Horizontal))
+    if (hSplitter && UIThemeManager::instance()->isModernThemeActive())
     {
         if (!visible && (m_state == VISIBLE))
         {
@@ -211,9 +211,10 @@ void PropertiesWidget::setVisibility(const bool visible)
             }
             else
             {
-                const int drawerWidth = 332;
-                const int listWidth = qMax(400, hSplitter->width() - drawerWidth);
-                hSplitter->setSizes({listWidth, drawerWidth});
+                const int panelSize = (hSplitter->orientation() == Qt::Horizontal) ? 332 : 260;
+                const int totalSize = (hSplitter->orientation() == Qt::Horizontal) ? hSplitter->width() : hSplitter->height();
+                const int listSize = qMax(300, totalSize - panelSize);
+                hSplitter->setSizes({listSize, panelSize});
             }
             m_state = VISIBLE;
             loadDynamicData();

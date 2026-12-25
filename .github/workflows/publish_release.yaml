@@ -13,14 +13,19 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Download Windows installer artifact and publish GitHub Release
+      - name: Download latest Windows installer artifact and publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh api repos/${{ github.repository }}/actions/artifacts/17853934704/zip > qBittorrent-ModernUI-Windows-x64-setup.exe
+          ARTIFACT_ID=$(gh api "repos/${{ github.repository }}/actions/artifacts?name=qBittorrent-CI_Windows-x64_libtorrent-2.0.16-setup.exe&per_page=1" --jq '.artifacts[0].id')
+          if [ -z "$ARTIFACT_ID" ] || [ "$ARTIFACT_ID" = "null" ]; then
+            echo "No Windows installer artifact found"
+            exit 1
+          fi
+          gh api "repos/${{ github.repository }}/actions/artifacts/${ARTIFACT_ID}/zip" > qBittorrent-ModernUI-Windows-x64-setup.exe
           ls -lh qBittorrent-ModernUI-Windows-x64-setup.exe
           gh release create "${{ github.ref_name }}" qBittorrent-ModernUI-Windows-x64-setup.exe \
             --repo "${{ github.repository }}" \
             --prerelease \
-            --title "qBittorrent Modern Dark UI — Windows x64 Preview" \
+            --title "qBittorrent Modern Dark UI — Windows x64 (${{ github.ref_name }})" \
             --notes "نسخة تجريبية للواجهة الداكنة الحديثة (Windows 64-bit، مبنية على Qt 6.12.1 وlibtorrent 2.0.16)."

@@ -240,7 +240,7 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
 
     m_splitter = new QSplitter(Qt::Horizontal, this);
 
-    m_hSplitter = new QSplitter(modernTheme ? Qt::Horizontal : Qt::Vertical, this);
+    m_hSplitter = new QSplitter(Qt::Vertical, this);
     m_hSplitter->setChildrenCollapsible(false);
     m_hSplitter->setFrameShape(QFrame::NoFrame);
 
@@ -279,8 +279,6 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
     m_transferListWidget = new TransferListWidget(app, this);
     m_transferListWidget->setAccessibleName(tr("Transfers"));
     m_propertiesWidget = new PropertiesWidget(m_hSplitter);
-    if (modernTheme)
-        m_propertiesWidget->setMinimumWidth(260);
     connect(m_transferListWidget, &TransferListWidget::currentTorrentChanged, m_propertiesWidget, &PropertiesWidget::loadTorrentInfos);
     connect(m_propertiesWidget, &PropertiesWidget::openAdvancedSettingsLinkActivated, this, [this]
     {
@@ -1188,14 +1186,14 @@ void MainWindow::showEvent(QShowEvent *e)
             if (UIThemeManager::instance()->isModernThemeActive())
             {
                 ModernTheme::applyWindowTitleBarTheme(this, UIThemeManager::instance()->isModernDarkMode());
-                if (m_hSplitter && (m_hSplitter->orientation() == Qt::Horizontal) && m_propertiesWidget->isVisible())
+                if (m_hSplitter && m_propertiesWidget->isVisible())
                 {
                     const QList<int> sizes = m_hSplitter->sizes();
-                    if ((sizes.size() != 2) || (sizes.last() < 200))
+                    if ((sizes.size() != 2) || (sizes.last() < 140))
                     {
-                        const int drawerWidth = 332;
-                        const int listWidth = qMax(400, width() - drawerWidth);
-                        m_hSplitter->setSizes({listWidth, drawerWidth});
+                        const int panelHeight = 260;
+                        const int listHeight = qMax(300, height() - panelHeight);
+                        m_hSplitter->setSizes({listHeight, panelHeight});
                     }
                 }
                 if (m_headerInspectorBtn)
