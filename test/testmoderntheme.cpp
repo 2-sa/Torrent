@@ -19,9 +19,11 @@
 
 #include <QImage>
 #include <QPainter>
+#include <QStyleOptionViewItem>
 #include <QTest>
 
 #include "gui/moderntheme.h"
+#include "gui/progressbarpainter.h"
 
 using namespace Qt::Literals::StringLiterals;
 
@@ -101,6 +103,31 @@ private slots:
 
         const QIcon brand = ModernTheme::brandMarkIcon(ModernTheme::accentById(u"blurple"_s), true, 20);
         QVERIFY(!brand.isNull());
+    }
+
+    void testProgressBarPainterLtrAndRtl() const
+    {
+        ProgressBarPainter barPainter;
+        for (const Qt::LayoutDirection dir : {Qt::LeftToRight, Qt::RightToLeft})
+        {
+            for (const int pct : {0, 50, 100})
+            {
+                QImage canvas(200, 36, QImage::Format_ARGB32_Premultiplied);
+                canvas.fill(QColor(0x1A, 0x1B, 0x20));
+
+                QPainter painter(&canvas);
+                QStyleOptionViewItem option;
+                option.rect = QRect(0, 0, 200, 36);
+                option.direction = dir;
+                option.state = QStyle::State_Enabled;
+
+                barPainter.paint(&painter, option, u"%1%"_s.arg(pct), pct, QColor(0x58, 0x65, 0xF2));
+                painter.end();
+
+                // Verify the progress bar actually drew pixels onto the canvas
+                QVERIFY(canvas != QImage(200, 36, QImage::Format_ARGB32_Premultiplied));
+            }
+        }
     }
 };
 

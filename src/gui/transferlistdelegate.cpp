@@ -30,8 +30,11 @@
 #include "transferlistdelegate.h"
 
 #include <QModelIndex>
+#include <QPainter>
 
 #include "base/preferences.h"
+#include "gui/moderntheme.h"
+#include "gui/uithememanager.h"
 #include "transferlistmodel.h"
 
 TransferListDelegate::TransferListDelegate(QObject *parent)
@@ -53,12 +56,23 @@ QSize TransferListDelegate::sizeHint(const QStyleOptionViewItem &option, const Q
     }
 
     QSize size = QStyledItemDelegate::sizeHint(option, index);
-    size.setHeight(std::max(m_nameColHeight, size.height()));
+    int targetHeight = std::max(m_nameColHeight, size.height());
+
+    if (const UIThemeManager *themeMgr = UIThemeManager::instance(); themeMgr && themeMgr->isModernThemeActive())
+    {
+        const int minRowHeight = themeMgr->isCompactRowDensity() ? 30 : 40;
+        targetHeight = std::max(targetHeight, minRowHeight);
+    }
+
+    size.setHeight(targetHeight);
     return size;
 }
 
 void TransferListDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const
 {
+    const UIThemeManager *themeMgr = UIThemeManager::instance();
+    const bool modernActive = themeMgr && themeMgr->isModernThemeActive();
+
     switch (index.column())
     {
     case TransferListModel::TR_PROGRESS:
@@ -70,6 +84,7 @@ void TransferListDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
                 switch (state)
                 {
                 case TorrentState::Error:
+                case TorrentState::MissingFiles:
                 case TorrentState::StoppedDownloading:
                 case TorrentState::Unknown:
                     return false;
@@ -86,13 +101,57 @@ void TransferListDelegate::paint(QPainter *painter, const QStyleOptionViewItem &
             QStyleOptionViewItem customOption {option};
             customOption.state.setFlag(QStyle::State_Enabled, isEnableState(torrentState));
 
-            const QColor color = Preferences::instance()->getProgressBarFollowsTextColor() ? index.data(Qt::ForegroundRole).value<QColor>() : QColor();
+            QColor color;
+            if (modernActive)
+            {
+                const ModernTheme::SurfaceTokens surfaces = ModernTheme::surfaceTokens(themeMgr->isModernDarkMode());
+                const ModernTheme::AccentSpec accent = ModernTheme::accentById(themeMgr->modernAccentId());
+
+                switch (torrentState)
+                {
+                case TorrentState::Downloading:
+                case TorrentState::ForcedDownloading:
+                case TorrentState::DownloadingMetadata:
+                case TorrentState::ForcedDownloadingMetadata:
+                case TorrentState::CheckingDownloading:
+                case TorrentState::CheckingUploading:
+                case TorrentState::CheckingResumeData:
+                case TorrentState::Moving:
+                    color = accent.base;
+                    break;
+                case TorrentState::Uploading:
+                case TorrentState::ForcedUploading:
+                case TorrentState::StalledUploading:
+                    color = surfaces.barSeed;
+                    break;
+                case TorrentState::Error:
+                case TorrentState::MissingFiles:
+                    color = surfaces.danger;
+                    break;
+                default:
+                    color = surfaces.barIdle;
+                    break;
+                }
+            }
+            else if (Preferences::instance()->getProgressBarFollowsTextColor())
+            {
+                color = index.data(Qt::ForegroundRole).value<QColor>();
+            }
 
             m_progressBarPainter.paint(painter, customOption, index.data().toString(), progress, color);
         }
         break;
     default:
         QStyledItemDelegate::paint(painter, option, index);
+        if (modernActive && (index.column() == TransferListModel::TR_NAME) && option.state.testFlag(QStyle::State_Selected))
+        {
+            const ModernTheme::AccentSpec accent = ModernTheme::accentById(themeMgr->modernAccentId());
+            const bool isRtl = (option.direction == Qt::RightToLeft);
+            const QRect stripeRect = isRtl
+                ? QRect(option.rect.right() - 1, option.rect.top(), 2, option.rect.height())
+                : QRect(option.rect.left(), option.rect.top(), 2, option.rect.height());
+            painter->fillRect(stripeRect, accent.base);
+        }
         break;
     }
 }

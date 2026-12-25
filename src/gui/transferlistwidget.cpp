@@ -137,6 +137,7 @@ TransferListWidget::TransferListWidget(IGUIApplication *app, QWidget *parent)
     // Visual settings
     setUniformRowHeights(true);
     setRootIsDecorated(false);
+    setIndentation(0);
     setAllColumnsShowFocus(true);
     setSortingEnabled(true);
     setSelectionMode(QAbstractItemView::ExtendedSelection);
