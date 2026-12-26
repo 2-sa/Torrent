@@ -250,7 +250,7 @@ MainWindow::MainWindow(IGUIApplication *app, const WindowState initialState, con
 
     m_columnFilterEdit = new LineEdit;
     m_columnFilterEdit->setContextMenuPolicy(Qt::CustomContextMenu);
-    m_columnFilterEdit->setFixedWidth(modernTheme ? 220 : 200);
+    m_columnFilterEdit->setFixedWidth(modernTheme ? 180 : 200);
     m_columnFilterEdit->setPlaceholderText(tr("Filter torrents..."));
     m_columnFilterEdit->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     connect(m_columnFilterEdit, &QWidget::customContextMenuRequested, this, &MainWindow::showFilterContextMenu);
@@ -1184,7 +1184,7 @@ void MainWindow::showEvent(QShowEvent *e)
             if (UIThemeManager::instance()->isModernThemeActive())
             {
                 ModernTheme::applyWindowTitleBarTheme(this, UIThemeManager::instance()->isModernDarkMode());
-                if (m_hSplitter && m_propertiesWidget->isVisible())
+                if (m_hSplitter && m_propertiesWidget->isPanelExpanded())
                 {
                     const QList<int> sizes = m_hSplitter->sizes();
                     if ((sizes.size() != 2) || (sizes.last() < 140))
@@ -1194,8 +1194,6 @@ void MainWindow::showEvent(QShowEvent *e)
                         m_hSplitter->setSizes({listHeight, panelHeight});
                     }
                 }
-                if (m_headerInspectorBtn)
-                    m_headerInspectorBtn->setChecked(m_propertiesWidget->isVisible());
             }
             m_neverShown = false;
         }
@@ -2264,12 +2262,14 @@ void MainWindow::setupModernShell()
     m_railSearchBtn = makeRailButton(tr("Search"), true);
     m_railRssBtn = makeRailButton(tr("RSS"), true);
     m_railLogBtn = makeRailButton(tr("Execution Log"), true);
+    m_railMenuBtn = makeRailButton(tr("Menu"), false);
     m_railSettingsBtn = makeRailButton(tr("Preferences"), false);
 
     connect(m_railTransfersBtn, &QToolButton::clicked, this, &MainWindow::displayTransferTab);
     connect(m_railSearchBtn, &QToolButton::clicked, this, qOverload<>(&MainWindow::displaySearchTab));
     connect(m_railRssBtn, &QToolButton::clicked, this, qOverload<>(&MainWindow::displayRSSTab));
     connect(m_railLogBtn, &QToolButton::clicked, this, &MainWindow::displayExecutionLogTab);
+    connect(m_railMenuBtn, &QToolButton::clicked, this, &MainWindow::showClassicMenuPopup);
     connect(m_railSettingsBtn, &QToolButton::clicked, this, &MainWindow::on_actionOptions_triggered);
 
     railLayout->addWidget(m_railTransfersBtn, 0, Qt::AlignHCenter);
@@ -2277,6 +2277,7 @@ void MainWindow::setupModernShell()
     railLayout->addWidget(m_railRssBtn, 0, Qt::AlignHCenter);
     railLayout->addWidget(m_railLogBtn, 0, Qt::AlignHCenter);
     railLayout->addStretch(1);
+    railLayout->addWidget(m_railMenuBtn, 0, Qt::AlignHCenter);
     railLayout->addWidget(m_railSettingsBtn, 0, Qt::AlignHCenter);
 
     // 2. Inner Frame (Plane 1) holding Top Header Bar + Tab Stack
@@ -2288,24 +2289,19 @@ void MainWindow::setupModernShell()
 
     m_modernHeaderBar = new QFrame(innerFrame);
     m_modernHeaderBar->setObjectName(u"modernHeaderBar"_s);
-    m_modernHeaderBar->setFixedHeight(48);
+    m_modernHeaderBar->setFixedHeight(44);
     auto *headerLayout = new QHBoxLayout(m_modernHeaderBar);
-    headerLayout->setContentsMargins(12, 0, 12, 0);
+    headerLayout->setContentsMargins(14, 0, 14, 0);
     headerLayout->setSpacing(8);
-
-    m_headerMenuBtn = new QToolButton(m_modernHeaderBar);
-    m_headerMenuBtn->setProperty("modernIconBtn", true);
-    m_headerMenuBtn->setFixedSize(30, 30);
-    m_headerMenuBtn->setIconSize(QSize(16, 16));
-    m_headerMenuBtn->setAutoRaise(true);
-    m_headerMenuBtn->setCursor(Qt::PointingHandCursor);
-    m_headerMenuBtn->setToolTip(tr("Menu"));
-    connect(m_headerMenuBtn, &QToolButton::clicked, this, &MainWindow::showClassicMenuPopup);
 
     m_headerTitleLabel = new QLabel(tr("Transfers"), m_modernHeaderBar);
     m_headerTitleLabel->setObjectName(u"modernHeaderTitle"_s);
 
-    m_columnFilterComboBox->setFixedWidth(104);
+    m_columnFilterEdit->setFixedHeight(28);
+    m_columnFilterComboBox->setFixedHeight(28);
+    m_columnFilterComboBox->setMinimumWidth(68);
+    m_columnFilterComboBox->setMaximumWidth(110);
+    m_columnFilterComboBox->setSizeAdjustPolicy(QComboBox::AdjustToContents);
 
     auto *filterGroupLayout = new QHBoxLayout;
     filterGroupLayout->setContentsMargins(0, 0, 0, 0);
@@ -2320,29 +2316,17 @@ void MainWindow::setupModernShell()
     addLabel = addLabel.trimmed();
     m_headerAddBtn = new QPushButton(addLabel.isEmpty() ? tr("Add") : addLabel, m_modernHeaderBar);
     m_headerAddBtn->setObjectName(u"modernAddBtn"_s);
+    m_headerAddBtn->setFixedHeight(28);
     m_headerAddBtn->setCursor(Qt::PointingHandCursor);
     m_headerAddBtn->setIconSize(QSize(14, 14));
     m_headerAddBtn->setToolTip(m_ui->actionOpen->text());
     connect(m_headerAddBtn, &QPushButton::clicked, this, &MainWindow::on_actionOpen_triggered);
 
-    m_headerInspectorBtn = new QToolButton(m_modernHeaderBar);
-    m_headerInspectorBtn->setProperty("modernIconBtn", true);
-    m_headerInspectorBtn->setFixedSize(30, 30);
-    m_headerInspectorBtn->setIconSize(QSize(16, 16));
-    m_headerInspectorBtn->setCheckable(true);
-    m_headerInspectorBtn->setChecked(true);
-    m_headerInspectorBtn->setAutoRaise(true);
-    m_headerInspectorBtn->setCursor(Qt::PointingHandCursor);
-    m_headerInspectorBtn->setToolTip(tr("Toggle Details Panel (Ctrl+Shift+I)"));
-    connect(m_headerInspectorBtn, &QToolButton::clicked, this, &MainWindow::toggleSideInspector);
-
-    headerLayout->addWidget(m_headerMenuBtn);
     headerLayout->addWidget(m_headerTitleLabel);
     headerLayout->addStretch(1);
     headerLayout->addLayout(filterGroupLayout);
-    headerLayout->addSpacing(6);
+    headerLayout->addSpacing(8);
     headerLayout->addWidget(m_headerAddBtn);
-    headerLayout->addWidget(m_headerInspectorBtn);
 
     innerLayout->addWidget(m_modernHeaderBar);
     innerLayout->addWidget(m_tabs, 1);
@@ -2351,12 +2335,6 @@ void MainWindow::setupModernShell()
     shellLayout->addWidget(innerFrame, 1);
 
     m_ui->centralWidgetLayout->addWidget(shellContainer);
-
-    connect(m_propertiesWidget->tabBar(), &PropTabBar::visibilityToggled, this, [this](const bool visible)
-    {
-        if (m_headerInspectorBtn)
-            m_headerInspectorBtn->setChecked(visible);
-    });
 
     connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this]()
     {
@@ -2376,7 +2354,6 @@ void MainWindow::refreshModernShellIcons()
     const bool dark = themeMgr->isModernDarkMode();
     const ModernTheme::SurfaceTokens surfaces = ModernTheme::surfaceTokens(dark);
     const ModernTheme::AccentSpec accent = ModernTheme::accentById(themeMgr->modernAccentId());
-    const bool rtl = (layoutDirection() == Qt::RightToLeft);
 
     const auto railIconColor = [&surfaces](const QToolButton *btn)
     {
@@ -2393,15 +2370,13 @@ void MainWindow::refreshModernShellIcons()
         m_railRssBtn->setIcon(ModernTheme::tintedIcon(u"rss"_s, railIconColor(m_railRssBtn), 18));
     if (m_railLogBtn)
         m_railLogBtn->setIcon(ModernTheme::tintedIcon(u"log"_s, railIconColor(m_railLogBtn), 18));
+    if (m_railMenuBtn)
+        m_railMenuBtn->setIcon(ModernTheme::tintedIcon(u"menu"_s, surfaces.textSecondary, 18));
     if (m_railSettingsBtn)
         m_railSettingsBtn->setIcon(ModernTheme::tintedIcon(u"settings"_s, surfaces.textSecondary, 18));
 
-    if (m_headerMenuBtn)
-        m_headerMenuBtn->setIcon(ModernTheme::tintedIcon(u"menu"_s, surfaces.textSecondary, 16));
     if (m_headerAddBtn)
         m_headerAddBtn->setIcon(ModernTheme::tintedIcon(u"plus"_s, accent.foreground, 14));
-    if (m_headerInspectorBtn)
-        m_headerInspectorBtn->setIcon(ModernTheme::tintedIcon(u"inspector"_s, surfaces.textSecondary, 16, rtl));
 }
 
 void MainWindow::updateModernHeaderAndRail()
@@ -2442,8 +2417,6 @@ void MainWindow::updateModernHeaderAndRail()
         m_columnFilterEdit->setVisible(isTransfers);
     if (m_columnFilterComboBox)
         m_columnFilterComboBox->setVisible(isTransfers);
-    if (m_headerInspectorBtn)
-        m_headerInspectorBtn->setVisible(isTransfers);
 }
 
 void MainWindow::toggleSideInspector()
@@ -2451,10 +2424,18 @@ void MainWindow::toggleSideInspector()
     if (!m_propertiesWidget)
         return;
 
-    const bool show = !m_propertiesWidget->isVisible();
-    m_propertiesWidget->setVisibility(show);
-    if (m_headerInspectorBtn)
-        m_headerInspectorBtn->setChecked(show);
+    const bool show = !m_propertiesWidget->isPanelExpanded();
+    if (show)
+    {
+        if (m_propertiesWidget->tabBar()->currentIndex() < 0)
+            m_propertiesWidget->tabBar()->setCurrentIndex(PropTabBar::MainTab);
+        else
+            m_propertiesWidget->setVisibility(true);
+    }
+    else
+    {
+        m_propertiesWidget->tabBar()->setCurrentIndex(-1);
+    }
 }
 
 void MainWindow::showClassicMenuPopup()
@@ -2466,10 +2447,18 @@ void MainWindow::showClassicMenuPopup()
             menu.addAction(action);
     }
 
-    if (m_headerMenuBtn)
-        menu.exec(m_headerMenuBtn->mapToGlobal(QPoint(0, m_headerMenuBtn->height() + 4)));
+    if (m_railMenuBtn)
+    {
+        menu.ensurePolished();
+        const QSize menuSize = menu.sizeHint();
+        const int xOffset = (layoutDirection() == Qt::RightToLeft) ? (-menuSize.width() - 6) : (m_railMenuBtn->width() + 6);
+        const int yOffset = m_railMenuBtn->height() - menuSize.height();
+        menu.exec(m_railMenuBtn->mapToGlobal(QPoint(xOffset, yOffset)));
+    }
     else
+    {
         menu.exec(QCursor::pos());
+    }
 }
 
 void MainWindow::openCommandPalette()

@@ -192,7 +192,7 @@ namespace ModernTheme
     QString buildStyleSheet(const bool dark, const AccentSpec &accent, const bool compactRows)
     {
         const SurfaceTokens s = surfaceTokens(dark);
-        const int rowPadV = compactRows ? 3 : 5;
+        const int rowPadV = compactRows ? 2 : 3;
 
         QString qss = QStringLiteral(R"(
 QWidget {
@@ -319,30 +319,16 @@ QLabel#modernHeaderTitle {
     font-size: 14px;
     font-weight: 600;
 }
-QToolButton[modernIconBtn="true"] {
-    background-color: transparent;
-    border: none;
-    border-radius: 6px;
-    padding: 5px;
-    color: @TEXT2@;
-}
-QToolButton[modernIconBtn="true"]:hover {
-    background-color: @PLANE3@;
-    color: @TEXT1@;
-}
-QToolButton[modernIconBtn="true"]:checked {
-    background-color: @SEL@;
-    border: none;
-    color: @TEXT1@;
-}
 QPushButton#modernAddBtn {
     background-color: @ACCENT@;
     color: @ACCENT_FG@;
     border: none;
     border-radius: 6px;
-    padding: 5px 12px;
+    padding: 0px 12px;
+    min-height: 28px;
+    max-height: 28px;
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 500;
 }
 QPushButton#modernAddBtn:hover {
     background-color: @ACCENT_HOVER@;
@@ -399,7 +385,7 @@ TransferListFiltersWidget QListView {
 }
 TransferListFiltersWidget QTreeView::item,
 TransferListFiltersWidget QListView::item {
-    padding: 3px 8px;
+    padding: @ROW_PAD@px 8px;
     border: none;
     border-radius: 6px;
     color: @TEXT2@;
@@ -459,7 +445,8 @@ QHeaderView::section {
     color: @TEXT_META@;
     border: none;
     border-bottom: 1px solid @BORDER@;
-    padding: 6px 8px;
+    padding: 5px 10px;
+    min-height: 22px;
     font-size: 12px;
     font-weight: 500;
 }
@@ -498,35 +485,52 @@ QPushButton[modernPropTab="true"][modernPropTabActive="true"] {
 }
 
 /* Inputs, Combos, Buttons */
-QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QComboBox {
+QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox {
     background-color: @PLANE0@;
     color: @TEXT1@;
-    border: 1px solid @BORDER_STRONG@;
+    border: 1px solid @BORDER@;
     border-radius: 6px;
-    padding: @ROW_PAD@px 8px;
+    padding: 2px 8px;
+    font-size: 12px;
     selection-background-color: @ACCENT@;
     selection-color: @ACCENT_FG@;
+}
+QPlainTextEdit, QTextEdit {
+    background-color: @PLANE0@;
+    color: @TEXT1@;
+    border: 1px solid @BORDER@;
+    border-radius: 6px;
+    padding: 6px 8px;
+    selection-background-color: @ACCENT@;
+    selection-color: @ACCENT_FG@;
+}
+QLineEdit:hover, QSpinBox:hover, QDoubleSpinBox:hover, QComboBox:hover,
+QPlainTextEdit:hover, QTextEdit:hover {
+    border-color: @BORDER_STRONG@;
 }
 QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus,
 QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {
     border-color: @ACCENT@;
 }
-QComboBox {
-    padding-right: 22px;
+LineEdit {
+    padding: 0px 8px;
+    min-height: 26px;
+    max-height: 26px;
+}
+QFrame#modernHeaderBar QComboBox {
+    padding: 0px 8px;
+    min-height: 26px;
+    max-height: 26px;
 }
 QComboBox::drop-down {
-    subcontrol-origin: padding;
-    subcontrol-position: top right;
     width: 22px;
     border: none;
     background: transparent;
 }
 QComboBox::down-arrow {
-    width: 0px;
-    height: 0px;
-    border-left: 4px solid transparent;
-    border-right: 4px solid transparent;
-    border-top: 5px solid @TEXT2@;
+    image: url(:/icons/modern/chevron-down.svg);
+    width: 12px;
+    height: 12px;
 }
 QComboBox QAbstractItemView {
     background-color: @PLANE0@;
@@ -544,7 +548,8 @@ QPushButton {
     color: @TEXT1@;
     border: 1px solid @BORDER_STRONG@;
     border-radius: 6px;
-    padding: 5px 12px;
+    padding: 4px 12px;
+    font-size: 12px;
     font-weight: 500;
 }
 QPushButton:hover {

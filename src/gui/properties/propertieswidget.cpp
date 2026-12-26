@@ -84,8 +84,13 @@ PropertiesWidget::PropertiesWidget(QWidget *parent)
     m_contentFilterLine->setPlaceholderText(tr("Filter files..."));
     if (modernTheme)
     {
-        m_contentFilterLine->setMinimumWidth(120);
-        m_contentFilterLine->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        m_contentFilterLine->setFixedWidth(190);
+        m_contentFilterLine->setFixedHeight(28);
+        m_contentFilterLine->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        m_ui->selectAllButton->setFixedHeight(28);
+        m_ui->selectNoneButton->setFixedHeight(28);
+        m_ui->contentFilterLayout->setContentsMargins(10, 6, 10, 6);
+        m_ui->contentFilterLayout->setSpacing(6);
     }
     else
     {
@@ -142,11 +147,11 @@ PropertiesWidget::PropertiesWidget(QWidget *parent)
     if (modernTheme)
     {
         m_ui->scrollArea->setFrameShape(QFrame::NoFrame);
-        auto *tabFrame = new QFrame(this);
-        tabFrame->setObjectName(u"modernPropTabFrame"_s);
+        m_tabFrame = new QFrame(this);
+        m_tabFrame->setObjectName(u"modernPropTabFrame"_s);
         m_tabBar->setContentsMargins(8, 0, 8, 0);
-        tabFrame->setLayout(m_tabBar);
-        m_ui->verticalLayout->insertWidget(0, tabFrame);
+        m_tabFrame->setLayout(m_tabBar);
+        m_ui->verticalLayout->insertWidget(0, m_tabFrame);
     }
     else
     {
@@ -195,40 +200,12 @@ void PropertiesWidget::showPiecesDownloaded(bool show)
 void PropertiesWidget::setVisibility(const bool visible)
 {
     auto *hSplitter = qobject_cast<QSplitter *>(parentWidget());
-    if (hSplitter && UIThemeManager::instance()->isModernThemeActive())
-    {
-        if (!visible && (m_state == VISIBLE))
-        {
-            m_slideSizes = hSplitter->sizes();
-            setVisible(false);
-            m_state = REDUCED;
-            return;
-        }
-
-        if (visible && (m_state == REDUCED))
-        {
-            setVisible(true);
-            m_ui->stackedProperties->setVisible(true);
-            if ((m_slideSizes.size() == 2) && (m_slideSizes.last() > 0))
-            {
-                hSplitter->setSizes(m_slideSizes);
-            }
-            else
-            {
-                const int panelSize = (hSplitter->orientation() == Qt::Horizontal) ? 332 : 260;
-                const int totalSize = (hSplitter->orientation() == Qt::Horizontal) ? hSplitter->width() : hSplitter->height();
-                const int listSize = qMax(300, totalSize - panelSize);
-                hSplitter->setSizes({listSize, panelSize});
-            }
-            m_state = VISIBLE;
-            loadDynamicData();
-        }
+    if (!hSplitter)
         return;
-    }
 
     if (!visible && (m_state == VISIBLE))
     {
-        const int tabBarHeight = m_tabBar->geometry().height(); // take height before hiding
+        const int tabBarHeight = m_tabFrame ? m_tabFrame->sizeHint().height() : m_tabBar->geometry().height();
         m_ui->stackedProperties->setVisible(false);
         m_slideSizes = hSplitter->sizes();
         hSplitter->handle(1)->setVisible(false);
@@ -249,7 +226,10 @@ void PropertiesWidget::setVisibility(const bool visible)
             hSplitter->setHandleWidth(m_handleWidth);
         hSplitter->handle(1)->setDisabled(false);
         hSplitter->handle(1)->setVisible(true);
-        hSplitter->setSizes(m_slideSizes);
+        if ((m_slideSizes.size() == 2) && (m_slideSizes.last() > 0))
+            hSplitter->setSizes(m_slideSizes);
+        else
+            hSplitter->setSizes({qMax(300, hSplitter->height() - 260), 260});
         m_state = VISIBLE;
         setMaximumSize(maximumSize().width(), QWIDGETSIZE_MAX);
         // Force refresh
@@ -324,6 +304,11 @@ PropTabBar *PropertiesWidget::tabBar() const
 LineEdit *PropertiesWidget::contentFilterLine() const
 {
     return m_contentFilterLine;
+}
+
+bool PropertiesWidget::isPanelExpanded() const
+{
+    return (m_state == VISIBLE);
 }
 
 void PropertiesWidget::updateSavePath(BitTorrent::Torrent *const torrent)
@@ -410,9 +395,15 @@ void PropertiesWidget::readSettings()
     const int currentTab = pref->getPropCurTab();
     const bool visible = pref->getPropVisible();
     m_ui->filesList->header()->restoreState(pref->getPropFileListState());
-    m_tabBar->setCurrentIndex(currentTab);
-    if (!visible)
+    if (visible)
+    {
+        m_tabBar->setCurrentIndex(currentTab);
+    }
+    else
+    {
+        m_tabBar->setCurrentIndex(-1);
         setVisibility(false);
+    }
 }
 
 void PropertiesWidget::saveSettings()

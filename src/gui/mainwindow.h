@@ -270,11 +270,10 @@ private:
     QToolButton *m_railSearchBtn = nullptr;
     QToolButton *m_railRssBtn = nullptr;
     QToolButton *m_railLogBtn = nullptr;
+    QToolButton *m_railMenuBtn = nullptr;
     QToolButton *m_railSettingsBtn = nullptr;
-    QToolButton *m_headerMenuBtn = nullptr;
     QLabel *m_headerTitleLabel = nullptr;
     QPushButton *m_headerAddBtn = nullptr;
-    QToolButton *m_headerInspectorBtn = nullptr;
     QPointer<SearchWidget> m_searchWidget;
     QPointer<RSSWidget> m_rssWidget;
     QPointer<ExecutionLogWidget> m_executionLog;

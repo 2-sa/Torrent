@@ -35,6 +35,7 @@
 #include "base/settingvalue.h"
 #include "gui/filterpatternformat.h"
 
+class QFrame;
 class QPushButton;
 class QTreeView;
 
@@ -76,6 +77,7 @@ public:
     QTreeView *getFilesList() const;
     PropTabBar *tabBar() const;
     LineEdit *contentFilterLine() const;
+    bool isPanelExpanded() const;
 
 signals:
     void openAdvancedSettingsLinkActivated();
@@ -118,6 +120,7 @@ private:
     DownloadedPiecesBar *m_downloadedPieces = nullptr;
     PieceAvailabilityBar *m_piecesAvailability = nullptr;
     PropTabBar *m_tabBar = nullptr;
+    QFrame *m_tabFrame = nullptr;
     LineEdit *m_contentFilterLine = nullptr;
     int m_handleWidth = -1;
 
