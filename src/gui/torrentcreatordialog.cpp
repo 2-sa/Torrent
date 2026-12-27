@@ -36,11 +36,18 @@
 #include <QDragEnterEvent>
 #include <QDropEvent>
 #include <QFileDialog>
+#include <QFontDatabase>
+#include <QFrame>
+#include <QHBoxLayout>
 #include <QMessageBox>
 #include <QMimeData>
+#include <QPushButton>
+#include <QStackedWidget>
+#include <QStyle>
 #include <QThread>
 #include <QThreadPool>
 #include <QUrl>
+#include <QVBoxLayout>
 
 #include "base/bittorrent/session.h"
 #include "base/bittorrent/torrent.h"
@@ -50,6 +57,7 @@
 #include "base/utils/fs.h"
 #include "base/utils/misc.h"
 #include "ui_torrentcreatordialog.h"
+#include "uithememanager.h"
 #include "utils.h"
 
 #define SETTINGS_KEY(name) u"TorrentCreator/" name
@@ -152,6 +160,105 @@ TorrentCreatorDialog::TorrentCreatorDialog(QWidget *parent, const Path &defaultP
 #else
     m_ui->widgetTorrentFormat->hide();
 #endif
+
+    if (UIThemeManager::instance()->isModernThemeActive())
+    {
+        m_ui->scrollArea->setFrameShape(QFrame::NoFrame);
+        m_ui->scrollArea->setVisible(false);
+
+        auto *tabFrame = new QFrame(this);
+        tabFrame->setObjectName(u"modernPropTabFrame"_s);
+        auto *tabLayout = new QHBoxLayout(tabFrame);
+        tabLayout->setContentsMargins(12, 0, 12, 0);
+        tabLayout->setSpacing(4);
+
+        auto *filesTabBtn = new QPushButton(m_ui->groupBox_2->title(), tabFrame);
+        auto *fieldsTabBtn = new QPushButton(m_ui->groupBox_3->title(), tabFrame);
+        for (QPushButton *b : {filesTabBtn, fieldsTabBtn})
+        {
+            b->setProperty("modernPropTab", true);
+            b->setFlat(true);
+            b->setCursor(Qt::PointingHandCursor);
+            tabLayout->addWidget(b);
+        }
+        tabLayout->addStretch(1);
+
+        auto *stack = new QStackedWidget(this);
+
+        // Page 0: Files & settings
+        auto *filesScroll = new QScrollArea(stack);
+        filesScroll->setFrameShape(QFrame::NoFrame);
+        filesScroll->setWidgetResizable(true);
+        auto *filesPage = new QWidget(filesScroll);
+        auto *filesLayout = new QVBoxLayout(filesPage);
+        filesLayout->setContentsMargins(16, 14, 16, 12);
+        filesLayout->setSpacing(10);
+        m_ui->addFileButton->setFixedHeight(28);
+        m_ui->addFolderButton->setFixedHeight(28);
+        m_ui->comboTorrentFormat->setFixedHeight(28);
+        m_ui->comboPieceSize->setFixedHeight(28);
+        m_ui->buttonCalcTotalPieces->setFixedHeight(28);
+        m_ui->groupBox->setProperty("modernNestedGroup", true);
+        m_ui->groupBox->setFlat(true);
+        m_ui->groupBox_2->setProperty("modernNestedGroup", true);
+        m_ui->groupBox_2->setFlat(true);
+        m_ui->checkOptimizeAlignment->setProperty("modernNestedGroup", true);
+        m_ui->checkOptimizeAlignment->setFlat(true);
+        filesLayout->addWidget(m_ui->groupBox);
+        filesLayout->addWidget(m_ui->groupBox_2);
+        filesLayout->addStretch(1);
+        filesScroll->setWidget(filesPage);
+        stack->addWidget(filesScroll);
+
+        // Page 1: Trackers & fields
+        auto *fieldsScroll = new QScrollArea(stack);
+        fieldsScroll->setFrameShape(QFrame::NoFrame);
+        fieldsScroll->setWidgetResizable(true);
+        auto *fieldsPage = new QWidget(fieldsScroll);
+        auto *fieldsLayout = new QVBoxLayout(fieldsPage);
+        fieldsLayout->setContentsMargins(16, 14, 16, 12);
+        fieldsLayout->setSpacing(10);
+        const QFont monoFont = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+        m_ui->trackersList->setFont(monoFont);
+        m_ui->trackersList->setLayoutDirection(Qt::LeftToRight);
+        m_ui->URLSeedsList->setFont(monoFont);
+        m_ui->URLSeedsList->setLayoutDirection(Qt::LeftToRight);
+        m_ui->groupBox_3->setProperty("modernNestedGroup", true);
+        m_ui->groupBox_3->setFlat(true);
+        fieldsLayout->addWidget(m_ui->groupBox_3);
+        fieldsLayout->addStretch(1);
+        fieldsScroll->setWidget(fieldsPage);
+        stack->addWidget(fieldsScroll);
+
+        const auto switchTab = [stack, filesTabBtn, fieldsTabBtn](const int idx)
+        {
+            stack->setCurrentIndex(idx);
+            const auto applyActive = [](QPushButton *b, const bool active)
+            {
+                b->setProperty("modernPropTabActive", active);
+                b->style()->unpolish(b);
+                b->style()->polish(b);
+            };
+            applyActive(filesTabBtn, idx == 0);
+            applyActive(fieldsTabBtn, idx == 1);
+        };
+        connect(filesTabBtn, &QPushButton::clicked, this, [switchTab]() { switchTab(0); });
+        connect(fieldsTabBtn, &QPushButton::clicked, this, [switchTab]() { switchTab(1); });
+        switchTab(0);
+
+        if (QPushButton *okBtn = m_ui->buttonBox->button(QDialogButtonBox::Ok))
+            okBtn->setFixedHeight(28);
+        if (QPushButton *cancelBtn = m_ui->buttonBox->button(QDialogButtonBox::Cancel))
+            cancelBtn->setFixedHeight(28);
+
+        if (auto *rootLayout = qobject_cast<QVBoxLayout *>(layout()))
+        {
+            rootLayout->setContentsMargins(0, 0, 0, 10);
+            rootLayout->setSpacing(8);
+            rootLayout->insertWidget(0, tabFrame);
+            rootLayout->insertWidget(1, stack, 1);
+        }
+    }
 }
 
 TorrentCreatorDialog::~TorrentCreatorDialog()

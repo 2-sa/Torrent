@@ -83,6 +83,12 @@ private slots:
         QVERIFY(!qss.contains(u"@ROW_PAD@"_s));
         QVERIFY(!qss.contains(u"@CHECK_BORDER@"_s));
         QVERIFY(!qss.contains(u"@TRACK@"_s));
+        QVERIFY(qss.contains(u"QFrame#modernAddSummaryCard"_s));
+        QVERIFY(qss.contains(u"modernCollapsibleHeader"_s));
+        QVERIFY(qss.contains(u"QFrame#modernSettingsTopBar"_s));
+        QVERIFY(qss.contains(u"modernSubTab"_s));
+        QVERIFY(!qss.contains(u"@DANGER@"_s));
+        QVERIFY(!qss.contains(u"@OK@"_s));
     }
 
     void testAllNineMonochromeIconsLoad() const

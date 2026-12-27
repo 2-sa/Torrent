@@ -30,6 +30,7 @@
 
 #include <algorithm>
 
+#include <QPushButton>
 #include <QStyle>
 
 #include "base/bittorrent/session.h"
@@ -59,10 +60,31 @@ SpeedLimitDialog::SpeedLimitDialog(QWidget *parent)
     connect(m_ui->buttonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(m_ui->buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
-    m_ui->labelGlobalSpeedIcon->setPixmap(
-            UIThemeManager::instance()->getScaledPixmap(u"slow_off"_s, Utils::Gui::mediumIconSize(this).height()));
-    m_ui->labelAltGlobalSpeedIcon->setPixmap(
-            UIThemeManager::instance()->getScaledPixmap(u"slow"_s, Utils::Gui::mediumIconSize(this).height()));
+    if (UIThemeManager::instance()->isModernThemeActive())
+    {
+        m_ui->labelGlobalSpeedIcon->setVisible(false);
+        m_ui->labelAltGlobalSpeedIcon->setVisible(false);
+        m_ui->spinUploadLimit->setFixedHeight(28);
+        m_ui->spinDownloadLimit->setFixedHeight(28);
+        m_ui->spinAltUploadLimit->setFixedHeight(28);
+        m_ui->spinAltDownloadLimit->setFixedHeight(28);
+        if (QLayout *rootLayout = layout())
+        {
+            rootLayout->setContentsMargins(16, 14, 16, 14);
+            rootLayout->setSpacing(10);
+        }
+        if (QPushButton *okBtn = m_ui->buttonBox->button(QDialogButtonBox::Ok))
+            okBtn->setFixedHeight(28);
+        if (QPushButton *cancelBtn = m_ui->buttonBox->button(QDialogButtonBox::Cancel))
+            cancelBtn->setFixedHeight(28);
+    }
+    else
+    {
+        m_ui->labelGlobalSpeedIcon->setPixmap(
+                UIThemeManager::instance()->getScaledPixmap(u"slow_off"_s, Utils::Gui::mediumIconSize(this).height()));
+        m_ui->labelAltGlobalSpeedIcon->setPixmap(
+                UIThemeManager::instance()->getScaledPixmap(u"slow"_s, Utils::Gui::mediumIconSize(this).height()));
+    }
 
     const auto initSlider = [](QSlider *slider, const int value, const int maximum)
     {

@@ -30,6 +30,7 @@
 #include "deletionconfirmationdialog.h"
 
 #include <QPushButton>
+#include <QStyle>
 
 #include "base/bittorrent/session.h"
 #include "base/preferences.h"
@@ -44,6 +45,8 @@ DeletionConfirmationDialog::DeletionConfirmationDialog(QWidget *parent, const in
 {
     m_ui->setupUi(this);
 
+    const bool modernTheme = UIThemeManager::instance()->isModernThemeActive();
+
     if (torrentsCount == 1)
         m_ui->label->setText(tr("Are you sure you want to remove '%1' from the transfer list?", "Are you sure you want to remove 'ubuntu-linux-iso' from the transfer list?").arg(name.toHtmlEscaped()));
     else
@@ -51,25 +54,56 @@ DeletionConfirmationDialog::DeletionConfirmationDialog(QWidget *parent, const in
 
     // Icons
     const QSize iconSize = Utils::Gui::largeIconSize();
-    m_ui->labelWarning->setPixmap(UIThemeManager::instance()->getIcon(u"dialog-warning"_s).pixmap(iconSize));
-    m_ui->labelWarning->setFixedWidth(iconSize.width());
-    m_ui->rememberBtn->setIcon(UIThemeManager::instance()->getIcon(u"object-locked"_s));
-    m_ui->rememberBtn->setIconSize(Utils::Gui::mediumIconSize());
+    if (modernTheme)
+    {
+        m_ui->labelWarning->setVisible(false);
+        m_ui->rememberBtn->setFixedSize(28, 28);
+        m_ui->rememberBtn->setIconSize(QSize(15, 15));
+        m_ui->rememberBtn->setIcon(UIThemeManager::instance()->getIcon(u"object-locked"_s));
+        if (QLayout *rootLayout = layout())
+        {
+            rootLayout->setContentsMargins(16, 14, 16, 14);
+            rootLayout->setSpacing(12);
+        }
+        if (QPushButton *okBtn = m_ui->buttonBox->button(QDialogButtonBox::Ok))
+            okBtn->setFixedHeight(28);
+        if (QPushButton *cancelBtn = m_ui->buttonBox->button(QDialogButtonBox::Cancel))
+            cancelBtn->setFixedHeight(28);
+    }
+    else
+    {
+        m_ui->labelWarning->setPixmap(UIThemeManager::instance()->getIcon(u"dialog-warning"_s).pixmap(iconSize));
+        m_ui->labelWarning->setFixedWidth(iconSize.width());
+        m_ui->rememberBtn->setIcon(UIThemeManager::instance()->getIcon(u"object-locked"_s));
+        m_ui->rememberBtn->setIconSize(Utils::Gui::mediumIconSize());
+    }
     connect(m_ui->rememberBtn, &QCheckBox::clicked, this, [this]
     {
         Preferences::instance()->setRemoveTorrentContent(m_ui->checkRemoveContent->isChecked());
         m_ui->rememberBtn->setEnabled(false);
     });
 
+    const auto syncRemoveButtonStyle = [this, modernTheme](const bool removeContent)
+    {
+        QPushButton *okBtn = m_ui->buttonBox->button(QDialogButtonBox::Ok);
+        okBtn->setText(removeContent ? tr("Remove torrent and content") : tr("Remove torrent"));
+        if (modernTheme)
+        {
+            okBtn->setProperty("modernDangerBtn", removeContent);
+            okBtn->style()->unpolish(okBtn);
+            okBtn->style()->polish(okBtn);
+        }
+    };
+
     const bool removeTorrentContent = defaultDeleteFiles || Preferences::instance()->removeTorrentContent();
     m_ui->checkRemoveContent->setChecked(removeTorrentContent);
-    connect(m_ui->checkRemoveContent, &QCheckBox::clicked, this, [this]
+    connect(m_ui->checkRemoveContent, &QCheckBox::clicked, this, [this, syncRemoveButtonStyle]
     {
         const bool removeTorrentContent = m_ui->checkRemoveContent->isChecked();
         m_ui->rememberBtn->setEnabled(removeTorrentContent != Preferences::instance()->removeTorrentContent());
-        m_ui->buttonBox->button(QDialogButtonBox::Ok)->setText(removeTorrentContent ? tr("Remove torrent and content") : tr("Remove torrent"));
+        syncRemoveButtonStyle(removeTorrentContent);
     });
-    m_ui->buttonBox->button(QDialogButtonBox::Ok)->setText(removeTorrentContent ? tr("Remove torrent and content") : tr("Remove torrent"));
+    syncRemoveButtonStyle(removeTorrentContent);
     m_ui->buttonBox->button(QDialogButtonBox::Cancel)->setFocus();
 
     connect(m_ui->buttonBox, &QDialogButtonBox::accepted, this, &QDialog::accept);

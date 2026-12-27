@@ -747,6 +747,108 @@ QGroupBox::title {
     color: @TEXT_META@;
     font-size: 12px;
 }
+QGroupBox#modernInlineCheckGroup,
+QGroupBox[modernNestedGroup="true"] {
+    border: none;
+    border-radius: 0px;
+    margin-top: 18px;
+    padding: 4px 0px 0px 0px;
+}
+QGroupBox#modernInlineCheckGroup::title,
+QGroupBox[modernNestedGroup="true"]::title {
+    margin: 0px;
+    padding: 0px;
+    background-color: transparent;
+    color: @TEXT2@;
+}
+QFrame#modernSettingsTopBar {
+    background-color: @PLANE2@;
+    border-bottom: 1px solid @BORDER@;
+}
+QFrame#modernSettingsSubBar {
+    background-color: @PLANE1@;
+    border-bottom: 1px solid @BORDER@;
+}
+QPushButton[modernSubTab="true"] {
+    background-color: transparent;
+    color: @TEXT2@;
+    border: none;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 500;
+}
+QPushButton[modernSubTab="true"]:hover {
+    background-color: @ROW_HOVER@;
+    color: @TEXT1@;
+}
+QPushButton[modernSubTab="true"][modernSubTabActive="true"] {
+    background-color: @PLANE3@;
+    color: @TEXT1@;
+}
+QFrame#modernAddSummaryCard {
+    background-color: @PLANE2@;
+    border: 1px solid @BORDER@;
+    border-radius: 6px;
+}
+QToolButton[modernCollapsibleHeader="true"] {
+    background-color: transparent;
+    color: @TEXT2@;
+    border: none;
+    border-top: 1px solid @BORDER@;
+    border-radius: 0px;
+    padding: 7px 2px;
+    font-size: 12px;
+    font-weight: 500;
+}
+QToolButton[modernCollapsibleHeader="true"]:hover {
+    background-color: transparent;
+    color: @TEXT1@;
+}
+QPushButton#modernGhostBtn {
+    background-color: transparent;
+    border: 1px solid transparent;
+    color: @TEXT2@;
+    padding: 4px 8px;
+}
+QPushButton#modernGhostBtn:hover {
+    background-color: @PLANE3@;
+    color: @TEXT1@;
+}
+QPushButton[modernDangerBtn="true"] {
+    background-color: @DANGER@;
+    color: @ACCENT_FG@;
+    border-color: @DANGER@;
+}
+QPushButton[modernDangerBtn="true"]:hover {
+    background-color: @DANGER@;
+    border-color: @DANGER@;
+}
+QFrame#modernInspectorMetrics {
+    background-color: transparent;
+    border: none;
+    border-top: 1px solid @BORDER@;
+    border-bottom: 1px solid @BORDER@;
+}
+QLabel[modernMetricValue="true"] {
+    color: @TEXT1@;
+    font-size: 14px;
+    font-weight: 600;
+}
+QLabel[modernMetricAccent="true"] {
+    color: @ACCENT@;
+    font-size: 14px;
+    font-weight: 600;
+}
+QLabel[modernMetricOk="true"] {
+    color: @OK@;
+    font-size: 14px;
+    font-weight: 600;
+}
+QLabel[modernMetricSub="true"] {
+    color: @TEXT2@;
+    font-size: 11px;
+}
 
 QTabWidget::pane {
     border: 1px solid @BORDER@;
@@ -894,6 +996,8 @@ QListWidget#commandPaletteList::item:selected {
         qss.replace(u"@PLANE2@"_s, s.plane2.name());
         qss.replace(u"@PLANE3@"_s, s.plane3.name());
         qss.replace(u"@PLANE3_HOVER@"_s, s.plane3Hover.name());
+        qss.replace(u"@DANGER@"_s, s.danger.name());
+        qss.replace(u"@OK@"_s, s.ok.name());
         qss.replace(u"@ROW_HOVER@"_s, s.rowHover.name());
         qss.replace(u"@SEL@"_s, s.selected.name());
         qss.replace(u"@TRACK@"_s, s.track.name());

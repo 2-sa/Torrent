@@ -33,9 +33,15 @@
 
 #include <algorithm>
 
+#include <QFrame>
+#include <QHBoxLayout>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QPushButton>
+#include <QStackedWidget>
 #include <QString>
+#include <QStyle>
+#include <QVBoxLayout>
 
 #include "base/bittorrent/infohash.h"
 #include "base/bittorrent/session.h"
@@ -43,6 +49,7 @@
 #include "base/global.h"
 #include "base/unicodestrings.h"
 #include "ui_torrentoptionsdialog.h"
+#include "uithememanager.h"
 #include "utils.h"
 
 #define SETTINGS_KEY(name) u"TorrentOptionsDialog/" name
@@ -384,12 +391,129 @@ TorrentOptionsDialog::TorrentOptionsDialog(QWidget *parent, const QList<BitTorre
     connect(m_ui->spinUploadLimit, &QSpinBox::valueChanged, this, [this](const int value) { updateSliderValue(m_ui->sliderUploadLimit, value); });
     connect(m_ui->spinDownloadLimit, &QSpinBox::valueChanged, this, [this](const int value) { updateSliderValue(m_ui->sliderDownloadLimit, value); });
 
-    m_ui->scrollArea->widget()->adjustSize();
+    if (UIThemeManager::instance()->isModernThemeActive())
+    {
+        m_ui->scrollArea->setFrameShape(QFrame::NoFrame);
+        m_ui->scrollArea->setVisible(false);
 
-    if (const QSize dialogSize = m_storeDialogSize; dialogSize.isValid())
-        resize(dialogSize);
+        auto *tabFrame = new QFrame(this);
+        tabFrame->setObjectName(u"modernPropTabFrame"_s);
+        auto *tabLayout = new QHBoxLayout(tabFrame);
+        tabLayout->setContentsMargins(12, 0, 12, 0);
+        tabLayout->setSpacing(4);
+
+        auto *pathTabBtn = new QPushButton(m_ui->groupBoxSavePath->title(), tabFrame);
+        auto *speedTabBtn = new QPushButton(m_ui->groupBox->title(), tabFrame);
+        for (QPushButton *b : {pathTabBtn, speedTabBtn})
+        {
+            b->setProperty("modernPropTab", true);
+            b->setFlat(true);
+            b->setCursor(Qt::PointingHandCursor);
+            tabLayout->addWidget(b);
+        }
+        tabLayout->addStretch(1);
+
+        auto *stack = new QStackedWidget(this);
+
+        // Page 0: Save path & category
+        auto *pathPage = new QWidget(stack);
+        auto *pathLayout = new QVBoxLayout(pathPage);
+        pathLayout->setContentsMargins(16, 14, 16, 12);
+        pathLayout->setSpacing(10);
+        m_ui->comboCategory->setFixedHeight(28);
+        m_ui->savePath->setMinimumHeight(28);
+        m_ui->downloadPath->setMinimumHeight(28);
+        m_ui->groupBoxSavePath->setProperty("modernNestedGroup", true);
+        m_ui->groupBoxSavePath->setFlat(true);
+        pathLayout->addWidget(m_ui->checkAutoTMM);
+        pathLayout->addWidget(m_ui->groupBoxSavePath);
+        auto *catRow = new QHBoxLayout;
+        catRow->setSpacing(8);
+        m_ui->labelCategory->setObjectName(u"modernSectionHeading"_s);
+        catRow->addWidget(m_ui->labelCategory);
+        catRow->addWidget(m_ui->comboCategory, 1);
+        pathLayout->addLayout(catRow);
+        pathLayout->addStretch(1);
+        stack->addWidget(pathPage);
+
+        // Page 1: Speed, share limits & flags
+        auto *speedScroll = new QScrollArea(stack);
+        speedScroll->setFrameShape(QFrame::NoFrame);
+        speedScroll->setWidgetResizable(true);
+        auto *speedPage = new QWidget(speedScroll);
+        auto *speedLayout = new QVBoxLayout(speedPage);
+        speedLayout->setContentsMargins(16, 14, 16, 12);
+        speedLayout->setSpacing(10);
+        m_ui->spinUploadLimit->setFixedHeight(28);
+        m_ui->spinDownloadLimit->setFixedHeight(28);
+        m_ui->groupBox->setProperty("modernNestedGroup", true);
+        m_ui->groupBox->setFlat(true);
+        m_ui->torrentShareLimitsBox->setProperty("modernNestedGroup", true);
+        m_ui->torrentShareLimitsBox->setFlat(true);
+        speedLayout->addWidget(m_ui->groupBox);
+        speedLayout->addWidget(m_ui->torrentShareLimitsBox);
+        auto *flagsGrid = new QGridLayout;
+        flagsGrid->setHorizontalSpacing(12);
+        flagsGrid->setVerticalSpacing(6);
+        flagsGrid->addWidget(m_ui->checkSequential, 0, 0);
+        flagsGrid->addWidget(m_ui->checkFirstLastPieces, 0, 1);
+        flagsGrid->addWidget(m_ui->checkDisableDHT, 1, 0);
+        flagsGrid->addWidget(m_ui->checkDisablePEX, 1, 1);
+        flagsGrid->addWidget(m_ui->checkDisableLSD, 2, 0);
+        speedLayout->addLayout(flagsGrid);
+        speedLayout->addStretch(1);
+        speedScroll->setWidget(speedPage);
+        stack->addWidget(speedScroll);
+
+        const auto switchTab = [stack, pathTabBtn, speedTabBtn](const int idx)
+        {
+            stack->setCurrentIndex(idx);
+            const auto applyActive = [](QPushButton *b, const bool active)
+            {
+                b->setProperty("modernPropTabActive", active);
+                b->style()->unpolish(b);
+                b->style()->polish(b);
+            };
+            applyActive(pathTabBtn, idx == 0);
+            applyActive(speedTabBtn, idx == 1);
+        };
+        connect(pathTabBtn, &QPushButton::clicked, this, [switchTab]() { switchTab(0); });
+        connect(speedTabBtn, &QPushButton::clicked, this, [switchTab]() { switchTab(1); });
+        switchTab(0);
+
+        auto *footerFrame = new QFrame(this);
+        footerFrame->setObjectName(u"modernPropTabFrame"_s);
+        auto *footerLayout = new QHBoxLayout(footerFrame);
+        footerLayout->setContentsMargins(14, 8, 14, 8);
+        footerLayout->addWidget(m_ui->buttonBox);
+        if (QPushButton *okBtn = m_ui->buttonBox->button(QDialogButtonBox::Ok))
+            okBtn->setFixedHeight(28);
+        if (QPushButton *cancelBtn = m_ui->buttonBox->button(QDialogButtonBox::Cancel))
+            cancelBtn->setFixedHeight(28);
+
+        if (auto *rootLayout = qobject_cast<QVBoxLayout *>(layout()))
+        {
+            rootLayout->setContentsMargins(0, 0, 0, 0);
+            rootLayout->setSpacing(0);
+            rootLayout->insertWidget(0, tabFrame);
+            rootLayout->insertWidget(1, stack, 1);
+            rootLayout->addWidget(footerFrame);
+        }
+
+        if (const QSize dialogSize = m_storeDialogSize; dialogSize.isValid())
+            resize(dialogSize);
+        else
+            resize(520, 440);
+    }
     else
-        adjustSize();
+    {
+        m_ui->scrollArea->widget()->adjustSize();
+
+        if (const QSize dialogSize = m_storeDialogSize; dialogSize.isValid())
+            resize(dialogSize);
+        else
+            adjustSize();
+    }
 }
 
 TorrentOptionsDialog::~TorrentOptionsDialog()

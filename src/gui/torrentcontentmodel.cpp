@@ -55,6 +55,7 @@
 #include "base/global.h"
 #include "base/path.h"
 #include "base/utils/fs.h"
+#include "moderntheme.h"
 #include "torrentcontentmodelfile.h"
 #include "torrentcontentmodelfolder.h"
 #include "torrentcontentmodelitem.h"
@@ -400,6 +401,16 @@ QVariant TorrentContentModel::data(const QModelIndex &index, const int role) con
     case Qt::DecorationRole:
         if (index.column() != TorrentContentModelItem::COL_NAME)
             return {};
+
+        if (const auto *themeMgr = UIThemeManager::instance(); themeMgr && themeMgr->isModernThemeActive())
+        {
+            if (item->itemType() == TorrentContentModelItem::FolderType)
+            {
+                const ModernTheme::SurfaceTokens surfaces = ModernTheme::surfaceTokens(themeMgr->isModernDarkMode());
+                return ModernTheme::tintedIcon(u"folder"_s, surfaces.textSecondary, 14);
+            }
+            return {};
+        }
 
         if (item->itemType() == TorrentContentModelItem::FolderType)
             return m_fileIconProvider->icon(QFileIconProvider::Folder);

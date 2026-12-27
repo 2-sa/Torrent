@@ -38,9 +38,12 @@
 
 class QCheckBox;
 class QComboBox;
+class QHBoxLayout;
 class QListWidgetItem;
+class QPushButton;
 
 class AdvancedSettings;
+class LineEdit;
 
 // actions on double-click on torrents
 enum DoubleClickAction
@@ -155,6 +158,10 @@ private:
     void initializeStyleCombo();
     void initializeColorSchemeOptions();
     void setupModernAppearanceControls();
+    void setupModernLayout();
+    void syncModernNavigation(int tabIndex);
+    void selectModernCategory(int categoryIndex);
+    void filterModernSettings(const QString &query);
     QString getLocale() const;
     bool isSplashScreenDisabled() const;
 #ifdef Q_OS_WIN
@@ -213,6 +220,12 @@ private:
     QCheckBox *m_checkModernTheme = nullptr;
     QComboBox *m_comboModernAccent = nullptr;
     QComboBox *m_comboRowDensity = nullptr;
+
+    bool m_modernLayoutActive = false;
+    QList<QPushButton *> m_modernCategoryBtns;
+    QList<QPushButton *> m_modernSubTabBtns;
+    QHBoxLayout *m_modernSubTabLayout = nullptr;
+    LineEdit *m_modernSearchEdit = nullptr;
 
     AdvancedSettings *m_advancedSettings = nullptr;
 

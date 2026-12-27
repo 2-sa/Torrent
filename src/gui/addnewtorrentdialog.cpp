@@ -34,20 +34,30 @@
 
 #include <QAction>
 #include <QByteArray>
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDebug>
 #include <QDir>
 #include <QFileDialog>
+#include <QFrame>
 #include <QFuture>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QLabel>
 #include <QList>
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QShortcut>
 #include <QSignalBlocker>
 #include <QSize>
+#include <QStackedWidget>
 #include <QString>
+#include <QStyle>
+#include <QToolButton>
 #include <QUrl>
+#include <QVBoxLayout>
 
 #include "base/bittorrent/addtorrentparams.h"
 #include "base/bittorrent/downloadpriority.h"
@@ -68,6 +78,7 @@
 #include "base/utils/string.h"
 #include "filterpatternformatmenu.h"
 #include "lineedit.h"
+#include "moderntheme.h"
 #include "torrenttagsdialog.h"
 #include "uithememanager.h"
 #include "utils.h"
@@ -175,6 +186,7 @@ AddNewTorrentDialog::AddNewTorrentDialog(const BitTorrent::TorrentDescriptor &to
     , m_ui {new Ui::AddNewTorrentDialog}
     , m_filterLine {new LineEdit(this)}
     , m_storeDialogSize {SETTINGS_KEY(u"DialogSize"_s)}
+    , m_storeModernDialogSize {SETTINGS_KEY(u"ModernDialogSize"_s)}
     , m_storeDefaultCategory {SETTINGS_KEY(u"DefaultCategory"_s)}
     , m_storeRememberLastSavePath {SETTINGS_KEY(u"RememberLastSavePath"_s)}
     , m_storeTreeHeaderState {u"GUI/Qt6/" SETTINGS_KEY(u"TreeHeaderState"_s)}
@@ -228,9 +240,14 @@ AddNewTorrentDialog::AddNewTorrentDialog(const BitTorrent::TorrentDescriptor &to
     const auto *focusSearchHotkey = new QShortcut(QKeySequence::Find, this);
     connect(focusSearchHotkey, &QShortcut::activated, this, [this]()
     {
+        if (m_modernLayoutActive)
+            setModernTabIndex(1);
         m_filterLine->setFocus();
         m_filterLine->selectAll();
     });
+
+    if (UIThemeManager::instance()->isModernThemeActive())
+        setupModernLayout();
 
     loadState();
 
@@ -292,6 +309,13 @@ bool AddNewTorrentDialog::isDoNotDeleteTorrentChecked() const
 
 void AddNewTorrentDialog::loadState()
 {
+    if (m_modernLayoutActive)
+    {
+        const QSize dialogSize = m_storeModernDialogSize;
+        resize(dialogSize.isValid() ? dialogSize : QSize(580, 560));
+        return;
+    }
+
     if (const QSize dialogSize = m_storeDialogSize; dialogSize.isValid())
         resize(dialogSize);
 
@@ -307,8 +331,15 @@ void AddNewTorrentDialog::saveState()
     const BitTorrent::TorrentDescriptor &torrentDescr = m_currentContext->torrentDescr;
     const bool hasMetadata = torrentDescr.info().has_value();
 
-    m_storeDialogSize = size();
-    m_storeSplitterState = m_ui->splitter->saveState();
+    if (m_modernLayoutActive)
+    {
+        m_storeModernDialogSize = size();
+    }
+    else
+    {
+        m_storeDialogSize = size();
+        m_storeSplitterState = m_ui->splitter->saveState();
+    }
     if (hasMetadata)
         m_storeTreeHeaderState = m_ui->contentTreeView->header()->saveState();
 }
@@ -489,6 +520,7 @@ void AddNewTorrentDialog::updateDiskSpaceLabel()
 
     // Determine torrent size
     qlonglong torrentSize = 0;
+    qsizetype selectedFilesCount = 0;
     if (hasMetadata)
     {
         const auto torrentInfo = *torrentDescr.info();
@@ -497,7 +529,10 @@ void AddNewTorrentDialog::updateDiskSpaceLabel()
         for (qsizetype i = 0; i < priorities.size(); ++i)
         {
             if (priorities[i] > BitTorrent::DownloadPriority::Ignored)
+            {
                 torrentSize += torrentInfo.fileSize(i);
+                ++selectedFilesCount;
+            }
         }
     }
 
@@ -506,6 +541,14 @@ void AddNewTorrentDialog::updateDiskSpaceLabel()
         ((torrentSize > 0) ? Utils::Misc::friendlyUnit(torrentSize) : tr("Not available", "This size is unavailable."))
         , freeSpace);
     m_ui->labelSizeData->setText(sizeString);
+
+    if (m_modernLayoutActive && m_modernFilesTabBtn)
+    {
+        const QString filesTabTitle = QCoreApplication::translate("PropertiesWidget", "Content");
+        m_modernFilesTabBtn->setText(hasMetadata
+            ? u"%1 (%2)"_s.arg(filesTabTitle).arg(selectedFilesCount)
+            : filesTabTitle);
+    }
 }
 
 void AddNewTorrentDialog::onSavePathChanged([[maybe_unused]] const Path &newPath)
@@ -859,6 +902,12 @@ void AddNewTorrentDialog::setupTreeview()
     }
 
     m_ui->contentTreeView->setContentHandler(m_contentAdaptor.get());
+    if (m_modernLayoutActive && m_storeTreeHeaderState.get().isEmpty())
+    {
+        m_ui->contentTreeView->setColumnWidth(TorrentContentWidget::Name, 360);
+        m_ui->contentTreeView->setColumnWidth(TorrentContentWidget::Size, 90);
+        m_ui->contentTreeView->setColumnWidth(TorrentContentWidget::Priority, 85);
+    }
 
     m_filterLine->blockSignals(false);
 
@@ -867,7 +916,8 @@ void AddNewTorrentDialog::setupTreeview()
 
 void AddNewTorrentDialog::TMMChanged(int index)
 {
-    if (index != 1)
+    const bool manualMode = (index != 1);
+    if (manualMode)
     { // 0 is Manual mode and 1 is Automatic mode. Handle all non 1 values as manual mode.
         populateSavePaths();
         m_ui->groupBoxSavePath->setEnabled(true);
@@ -892,7 +942,284 @@ void AddNewTorrentDialog::TMMChanged(int index)
         m_ui->groupBoxDownloadPath->setChecked(!downloadPath.isEmpty());
     }
 
+    if (m_modernLayoutActive)
+    {
+        m_ui->savePath->setEnabled(manualMode);
+        m_ui->groupBoxDownloadPath->setEnabled(manualMode);
+        m_ui->checkBoxRememberLastSavePath->setEnabled(manualMode);
+    }
+
     updateDiskSpaceLabel();
+}
+
+void AddNewTorrentDialog::setupModernLayout()
+{
+    m_modernLayoutActive = true;
+
+    // Top tab strip (Settings / Content)
+    auto *tabFrame = new QFrame(this);
+    tabFrame->setObjectName(u"modernPropTabFrame"_s);
+    auto *tabLayout = new QHBoxLayout(tabFrame);
+    tabLayout->setContentsMargins(12, 0, 12, 0);
+    tabLayout->setSpacing(4);
+
+    const auto makeTabButton = [tabFrame](const QString &text)
+    {
+        auto *btn = new QPushButton(text, tabFrame);
+        btn->setProperty("modernPropTab", true);
+        btn->setFlat(true);
+        btn->setCursor(Qt::PointingHandCursor);
+        return btn;
+    };
+
+    m_modernSettingsTabBtn = makeTabButton(m_ui->groupBoxSettings->title());
+    m_modernFilesTabBtn = makeTabButton(QCoreApplication::translate("PropertiesWidget", "Content"));
+    tabLayout->addWidget(m_modernSettingsTabBtn);
+    tabLayout->addWidget(m_modernFilesTabBtn);
+    tabLayout->addStretch(1);
+
+    connect(m_modernSettingsTabBtn, &QPushButton::clicked, this, [this]() { setModernTabIndex(0); });
+    connect(m_modernFilesTabBtn, &QPushButton::clicked, this, [this]() { setModernTabIndex(1); });
+
+    // Stacked pages
+    m_modernStack = new QStackedWidget(this);
+
+    // Page 0: Compact single-column settings
+    auto *settingsScroll = new QScrollArea(m_modernStack);
+    settingsScroll->setFrameShape(QFrame::NoFrame);
+    settingsScroll->setWidgetResizable(true);
+    settingsScroll->viewport()->setAutoFillBackground(false);
+
+    auto *settingsPage = new QWidget(settingsScroll);
+    auto *settingsLayout = new QVBoxLayout(settingsPage);
+    settingsLayout->setContentsMargins(16, 14, 16, 12);
+    settingsLayout->setSpacing(12);
+
+    // Summary card (Size & Free Disk Space — shown once)
+    auto *summaryCard = new QFrame(settingsPage);
+    summaryCard->setObjectName(u"modernAddSummaryCard"_s);
+    auto *summaryLayout = new QHBoxLayout(summaryCard);
+    summaryLayout->setContentsMargins(12, 8, 12, 8);
+    summaryLayout->setSpacing(8);
+    m_ui->labelSize->setObjectName(u"modernSectionHeading"_s);
+    m_ui->labelSizeData->setWordWrap(true);
+    summaryLayout->addWidget(m_ui->labelSize);
+    summaryLayout->addWidget(m_ui->labelSizeData, 1);
+    settingsLayout->addWidget(summaryCard);
+
+    // Essential: Save at
+    auto *saveSection = new QVBoxLayout;
+    saveSection->setSpacing(4);
+    auto *saveLabel = new QLabel(m_ui->groupBoxSavePath->title(), settingsPage);
+    saveLabel->setObjectName(u"modernSectionHeading"_s);
+    saveLabel->setBuddy(m_ui->savePath);
+    m_ui->savePath->setMinimumHeight(28);
+    saveSection->addWidget(saveLabel);
+    saveSection->addWidget(m_ui->savePath);
+    settingsLayout->addLayout(saveSection);
+
+    // Essential: Category & Tags side-by-side
+    auto *metaRow = new QHBoxLayout;
+    metaRow->setSpacing(10);
+
+    auto *categoryCol = new QVBoxLayout;
+    categoryCol->setSpacing(4);
+    m_ui->labelCategory->setObjectName(u"modernSectionHeading"_s);
+    m_ui->categoryComboBox->setFixedHeight(28);
+    categoryCol->addWidget(m_ui->labelCategory);
+    categoryCol->addWidget(m_ui->categoryComboBox);
+
+    auto *tagsCol = new QVBoxLayout;
+    tagsCol->setSpacing(4);
+    m_ui->tagsLabel->setObjectName(u"modernSectionHeading"_s);
+    m_ui->tagsLineEdit->setFixedHeight(28);
+    m_ui->tagsEditButton->setFixedSize(28, 28);
+    auto *tagsInputRow = new QHBoxLayout;
+    tagsInputRow->setSpacing(4);
+    tagsInputRow->addWidget(m_ui->tagsLineEdit, 1);
+    tagsInputRow->addWidget(m_ui->tagsEditButton);
+    tagsCol->addWidget(m_ui->tagsLabel);
+    tagsCol->addLayout(tagsInputRow);
+
+    metaRow->addLayout(categoryCol, 1);
+    metaRow->addLayout(tagsCol, 1);
+    settingsLayout->addLayout(metaRow);
+
+    // Essential: Start torrent
+    settingsLayout->addWidget(m_ui->startTorrentCheckBox);
+
+    // Helper for collapsible hairline sections
+    const auto makeCollapsibleHeader = [settingsPage](const QString &title)
+    {
+        auto *btn = new QToolButton(settingsPage);
+        btn->setProperty("modernCollapsibleHeader", true);
+        btn->setText(title);
+        btn->setCheckable(true);
+        btn->setChecked(false);
+        btn->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        btn->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        btn->setIconSize(QSize(13, 13));
+        btn->setCursor(Qt::PointingHandCursor);
+        return btn;
+    };
+
+    // Collapsible 1: Advanced options (collapsed by default)
+    m_modernAdvancedToggle = makeCollapsibleHeader(QCoreApplication::translate("OptionsDialog", "Advanced"));
+    m_modernAdvancedPanel = new QWidget(settingsPage);
+    auto *advLayout = new QVBoxLayout(m_modernAdvancedPanel);
+    advLayout->setContentsMargins(0, 6, 0, 4);
+    advLayout->setSpacing(10);
+
+    auto *combosGrid = new QGridLayout;
+    combosGrid->setHorizontalSpacing(10);
+    combosGrid->setVerticalSpacing(6);
+    m_ui->comboTMM->setFixedHeight(28);
+    m_ui->contentLayoutComboBox->setFixedHeight(28);
+    m_ui->stopConditionComboBox->setFixedHeight(28);
+    combosGrid->addWidget(m_ui->labelTorrentManagementMode, 0, 0);
+    combosGrid->addWidget(m_ui->comboTMM, 0, 1);
+    combosGrid->addWidget(m_ui->contentLayoutLabel, 1, 0);
+    combosGrid->addWidget(m_ui->contentLayoutComboBox, 1, 1);
+    combosGrid->addWidget(m_ui->stopConditionLabel, 2, 0);
+    combosGrid->addWidget(m_ui->stopConditionComboBox, 2, 1);
+    combosGrid->setColumnStretch(1, 1);
+    advLayout->addLayout(combosGrid);
+
+    m_ui->groupBoxDownloadPath->setObjectName(u"modernInlineCheckGroup"_s);
+    m_ui->groupBoxDownloadPath->setFlat(true);
+    m_ui->downloadPath->setMinimumHeight(28);
+    advLayout->addWidget(m_ui->groupBoxDownloadPath);
+
+    auto *checksGrid = new QGridLayout;
+    checksGrid->setHorizontalSpacing(12);
+    checksGrid->setVerticalSpacing(6);
+    checksGrid->addWidget(m_ui->checkBoxRememberLastSavePath, 0, 0);
+    checksGrid->addWidget(m_ui->defaultCategoryCheckbox, 0, 1);
+    checksGrid->addWidget(m_ui->addToQueueTopCheckBox, 1, 0);
+    checksGrid->addWidget(m_ui->seedModeCheckBox, 1, 1);
+    checksGrid->addWidget(m_ui->sequentialCheckBox, 2, 0);
+    checksGrid->addWidget(m_ui->firstLastCheckBox, 2, 1);
+    checksGrid->addWidget(m_ui->doNotDeleteTorrentCheckBox, 3, 0, 1, 2);
+    advLayout->addLayout(checksGrid);
+
+    m_modernAdvancedPanel->setVisible(false);
+    connect(m_modernAdvancedToggle, &QToolButton::toggled, this, [this](const bool open)
+    {
+        m_modernAdvancedPanel->setVisible(open);
+        updateModernThemeAssets();
+    });
+
+    settingsLayout->addWidget(m_modernAdvancedToggle);
+    settingsLayout->addWidget(m_modernAdvancedPanel);
+
+    // Collapsible 2: Torrent information (collapsed by default)
+    m_modernDetailsToggle = makeCollapsibleHeader(m_ui->infoGroup->title());
+    m_modernDetailsPanel = new QWidget(settingsPage);
+    auto *detailsGrid = new QGridLayout(m_modernDetailsPanel);
+    detailsGrid->setContentsMargins(0, 6, 0, 4);
+    detailsGrid->setHorizontalSpacing(10);
+    detailsGrid->setVerticalSpacing(6);
+    detailsGrid->addWidget(m_ui->labelDate, 0, 0);
+    detailsGrid->addWidget(m_ui->labelDateData, 0, 1);
+    detailsGrid->addWidget(m_ui->labelInfohash1, 1, 0);
+    detailsGrid->addWidget(m_ui->labelInfohash1Data, 1, 1);
+    detailsGrid->addWidget(m_ui->labelInfohash2, 2, 0);
+    detailsGrid->addWidget(m_ui->labelInfohash2Data, 2, 1);
+    detailsGrid->addWidget(m_ui->labelComment, 3, 0, Qt::AlignTop);
+    detailsGrid->addWidget(m_ui->scrollArea, 3, 1);
+    detailsGrid->setColumnStretch(1, 1);
+
+    m_modernDetailsPanel->setVisible(false);
+    connect(m_modernDetailsToggle, &QToolButton::toggled, this, [this](const bool open)
+    {
+        m_modernDetailsPanel->setVisible(open);
+        updateModernThemeAssets();
+    });
+
+    settingsLayout->addWidget(m_modernDetailsToggle);
+    settingsLayout->addWidget(m_modernDetailsPanel);
+    settingsLayout->addStretch(1);
+
+    settingsScroll->setWidget(settingsPage);
+    m_modernStack->addWidget(settingsScroll);
+
+    // Page 1: Files tree
+    m_ui->verticalLayout_5->setContentsMargins(12, 10, 12, 8);
+    m_ui->verticalLayout_5->setSpacing(8);
+    m_modernStack->addWidget(m_ui->layoutWidget);
+
+    // Hide the legacy two-column splitter container
+    m_ui->scrollArea_2->setVisible(false);
+
+    // Consolidate footer into a single clean row
+    m_ui->buttonSave->setObjectName(u"modernGhostBtn"_s);
+    m_ui->buttonSave->setFixedHeight(28);
+    if (QPushButton *okBtn = m_ui->buttonBox->button(QDialogButtonBox::Ok))
+        okBtn->setFixedHeight(28);
+    if (QPushButton *cancelBtn = m_ui->buttonBox->button(QDialogButtonBox::Cancel))
+        cancelBtn->setFixedHeight(28);
+
+    auto *footerFrame = new QFrame(this);
+    footerFrame->setObjectName(u"modernPropTabFrame"_s);
+    auto *footerLayout = new QHBoxLayout(footerFrame);
+    footerLayout->setContentsMargins(12, 8, 12, 8);
+    footerLayout->setSpacing(8);
+    footerLayout->addWidget(m_ui->checkBoxNeverShow);
+    footerLayout->addWidget(m_ui->progMetaLoading);
+    footerLayout->addWidget(m_ui->lblMetaLoading);
+    footerLayout->addWidget(m_ui->buttonSave);
+    footerLayout->addStretch(1);
+    footerLayout->addWidget(m_ui->buttonBox);
+
+    m_ui->AddNewTorrentDialogLayout->setContentsMargins(0, 0, 0, 0);
+    m_ui->AddNewTorrentDialogLayout->setSpacing(0);
+    m_ui->AddNewTorrentDialogLayout->insertWidget(0, tabFrame);
+    m_ui->AddNewTorrentDialogLayout->insertWidget(1, m_modernStack, 1);
+    m_ui->AddNewTorrentDialogLayout->addWidget(footerFrame);
+
+    setModernTabIndex(0);
+    updateModernThemeAssets();
+    connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, &AddNewTorrentDialog::updateModernThemeAssets);
+}
+
+void AddNewTorrentDialog::setModernTabIndex(const int index)
+{
+    if (!m_modernStack)
+        return;
+
+    m_modernStack->setCurrentIndex(index);
+    const auto applyActive = [](QPushButton *btn, const bool active)
+    {
+        if (!btn)
+            return;
+        btn->setProperty("modernPropTabActive", active);
+        btn->style()->unpolish(btn);
+        btn->style()->polish(btn);
+    };
+    applyActive(m_modernSettingsTabBtn, index == 0);
+    applyActive(m_modernFilesTabBtn, index == 1);
+}
+
+void AddNewTorrentDialog::updateModernThemeAssets()
+{
+    const auto *themeMgr = UIThemeManager::instance();
+    if (!themeMgr || !themeMgr->isModernThemeActive())
+        return;
+
+    const bool dark = themeMgr->isModernDarkMode();
+    const ModernTheme::SurfaceTokens surfaces = ModernTheme::surfaceTokens(dark);
+    ModernTheme::applyWindowTitleBarTheme(this, dark);
+
+    if (m_modernAdvancedToggle)
+    {
+        const QString iconName = m_modernAdvancedToggle->isChecked() ? u"chevron-up"_s : u"chevron-down"_s;
+        m_modernAdvancedToggle->setIcon(ModernTheme::tintedIcon(iconName, surfaces.textMeta, 13));
+    }
+    if (m_modernDetailsToggle)
+    {
+        const QString iconName = m_modernDetailsToggle->isChecked() ? u"chevron-up"_s : u"chevron-down"_s;
+        m_modernDetailsToggle->setIcon(ModernTheme::tintedIcon(iconName, surfaces.textMeta, 13));
+    }
 }
 
 AddNewTorrentDialog::TorrentContentAdaptor::TorrentContentAdaptor(const BitTorrent::TorrentInfo &torrentInfo

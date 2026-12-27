@@ -29,6 +29,7 @@
 #include "downloadfromurldialog.h"
 
 #include <QClipboard>
+#include <QFontDatabase>
 #include <QKeyEvent>
 #include <QMessageBox>
 #include <QPushButton>
@@ -40,6 +41,7 @@
 
 #include "base/net/downloadmanager.h"
 #include "ui_downloadfromurldialog.h"
+#include "uithememanager.h"
 #include "utils.h"
 
 #define SETTINGS_KEY(name) u"DownloadFromURLDialog/" name
@@ -71,6 +73,23 @@ DownloadFromURLDialog::DownloadFromURLDialog(QWidget *parent)
 
     m_ui->textUrls->setWordWrapMode(QTextOption::NoWrap);
 
+    if (UIThemeManager::instance()->isModernThemeActive())
+    {
+        m_ui->downloadURL_lbl->setObjectName(u"modernSectionHeading"_s);
+        m_ui->label_infos->setObjectName(u"modernSectionHeading"_s);
+        m_ui->textUrls->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+        m_ui->textUrls->setLayoutDirection(Qt::LeftToRight);
+        if (QLayout *rootLayout = layout())
+        {
+            rootLayout->setContentsMargins(16, 14, 16, 14);
+            rootLayout->setSpacing(10);
+        }
+        if (QPushButton *okBtn = m_ui->buttonBox->button(QDialogButtonBox::Ok))
+            okBtn->setFixedHeight(28);
+        if (QPushButton *cancelBtn = m_ui->buttonBox->button(QDialogButtonBox::Cancel))
+            cancelBtn->setFixedHeight(28);
+    }
+
     // Paste clipboard if there is an URL in it
     const QString clipboardText = qApp->clipboard()->text();
     const QList<QStringView> clipboardList = QStringView(clipboardText).split(u'\n');
@@ -99,6 +118,8 @@ DownloadFromURLDialog::DownloadFromURLDialog(QWidget *parent)
 
     if (const QSize dialogSize = m_storeDialogSize; dialogSize.isValid())
         resize(dialogSize);
+    else if (UIThemeManager::instance()->isModernThemeActive())
+        resize(520, 300);
 }
 
 DownloadFromURLDialog::~DownloadFromURLDialog()

@@ -32,7 +32,10 @@
 #include <QClipboard>
 #include <QDateTime>
 #include <QDebug>
+#include <QFontDatabase>
 #include <QFuture>
+#include <QGridLayout>
+#include <QHBoxLayout>
 #include <QListWidgetItem>
 #include <QMenu>
 #include <QMessageBox>
@@ -40,7 +43,9 @@
 #include <QSplitter>
 #include <QShortcut>
 #include <QStackedWidget>
+#include <QToolButton>
 #include <QUrl>
+#include <QVBoxLayout>
 
 #include "base/bittorrent/infohash.h"
 #include "base/bittorrent/session.h"
@@ -183,6 +188,7 @@ PropertiesWidget::PropertiesWidget(QWidget *parent)
         m_tabBar->setContentsMargins(8, 0, 8, 0);
         m_tabFrame->setLayout(m_tabBar);
         m_ui->verticalLayout->insertWidget(0, m_tabFrame);
+        setupModernGeneralLayout();
     }
     else
     {
@@ -750,4 +756,162 @@ void PropertiesWidget::editWebSeed()
     m_torrent->removeUrlSeeds({oldSeed});
     m_torrent->addUrlSeeds({newSeed});
     loadUrlSeeds();
+}
+
+void PropertiesWidget::setupModernGeneralLayout()
+{
+    m_ui->verticalLayout_2->setContentsMargins(14, 8, 14, 12);
+    m_ui->verticalLayout_2->setSpacing(10);
+    m_downloadedPieces->setFixedHeight(12);
+    m_piecesAvailability->setFixedHeight(12);
+
+    m_ui->lineBelowBars->setVisible(false);
+    m_ui->groupTransferBox->setVisible(false);
+    m_ui->groupInfosBox->setVisible(false);
+
+    QWidget *container = m_ui->scrollAreaWidgetContents;
+    const QFont monoFont = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+
+    const auto styleHeading = [](QLabel *lbl)
+    {
+        if (!lbl)
+            return;
+        lbl->setObjectName(u"modernSectionHeading"_s);
+        lbl->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+    };
+    const auto styleValue = [](QLabel *lbl, const char *propName = nullptr)
+    {
+        if (!lbl)
+            return;
+        lbl->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        if (propName)
+            lbl->setProperty(propName, true);
+    };
+
+    // 4 clean borderless typographic metrics (Download, Upload, Network, Time)
+    auto *metricsFrame = new QFrame(container);
+    metricsFrame->setObjectName(u"modernInspectorMetrics"_s);
+    auto *metricsLayout = new QHBoxLayout(metricsFrame);
+    metricsLayout->setContentsMargins(0, 10, 0, 10);
+    metricsLayout->setSpacing(20);
+
+    const auto addMetricColumn = [metricsFrame, metricsLayout, &styleHeading, &styleValue](
+        QLabel *caption, QLabel *primaryVal, const char *primaryProp, QLabel *sub1, QLabel *sub2 = nullptr)
+    {
+        auto *col = new QVBoxLayout;
+        col->setSpacing(2);
+        styleHeading(caption);
+        styleValue(primaryVal, primaryProp);
+        styleValue(sub1, "modernMetricSub");
+        col->addWidget(caption);
+        col->addWidget(primaryVal);
+        col->addWidget(sub1);
+        if (sub2)
+        {
+            styleValue(sub2, "modernMetricSub");
+            col->addWidget(sub2);
+        }
+        col->addStretch(1);
+        metricsLayout->addLayout(col, 1);
+    };
+
+    addMetricColumn(m_ui->labelDlSpeed, m_ui->labelDlSpeedVal, "modernMetricAccent", m_ui->labelDlTotalVal);
+    addMetricColumn(m_ui->labelUpSpeed, m_ui->labelUpSpeedVal, "modernMetricOk", m_ui->labelUpTotalVal, m_ui->labelShareRatioVal);
+    addMetricColumn(m_ui->labelSeeds, m_ui->labelSeedsVal, "modernMetricValue", m_ui->labelPeersVal, m_ui->labelConnectionsVal);
+    addMetricColumn(m_ui->labelETA, m_ui->labelETAVal, "modernMetricValue", m_ui->labelElapsedVal);
+
+    m_ui->verticalLayout_2->addWidget(metricsFrame);
+
+    // Essential info: tight 2-column grid (label directly beside value — zero 500px RTL gap)
+    auto *infoGrid = new QGridLayout;
+    infoGrid->setContentsMargins(0, 2, 0, 2);
+    infoGrid->setHorizontalSpacing(12);
+    infoGrid->setVerticalSpacing(6);
+
+    const auto addPair = [infoGrid, &styleHeading, &styleValue](const int row, const int colPair, QLabel *k, QLabel *v)
+    {
+        styleHeading(k);
+        styleValue(v);
+        const int baseCol = colPair * 3;
+        infoGrid->addWidget(k, row, baseCol);
+        infoGrid->addWidget(v, row, baseCol + 1);
+    };
+
+    m_ui->labelSavePathVal->setFont(monoFont);
+    addPair(0, 0, m_ui->labelSavePath, m_ui->labelSavePathVal);
+    addPair(0, 1, m_ui->labelTotalSize, m_ui->labelTotalSizeVal);
+    addPair(1, 0, m_ui->labelTotalPieces, m_ui->labelTotalPiecesVal);
+    addPair(1, 1, m_ui->labelAddedOn, m_ui->labelAddedOnVal);
+    addPair(2, 0, m_ui->labelCompletedOn, m_ui->labelCompletedOnVal);
+    addPair(2, 1, m_ui->labelDlLimit, m_ui->labelDlLimitVal);
+    addPair(3, 0, m_ui->labelUpLimit, m_ui->labelUpLimitVal);
+    infoGrid->setColumnMinimumWidth(2, 24);
+    infoGrid->setColumnStretch(1, 1);
+    infoGrid->setColumnStretch(4, 1);
+
+    m_ui->verticalLayout_2->addLayout(infoGrid);
+
+    // Collapsible technical metadata (Hash v1/v2, Wasted, Reannounce, Private, Created, Popularity, Comment)
+    auto *techToggle = new QToolButton(container);
+    techToggle->setProperty("modernCollapsibleHeader", true);
+    techToggle->setText(m_ui->groupInfosBox->title());
+    techToggle->setCheckable(true);
+    techToggle->setChecked(false);
+    techToggle->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    techToggle->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    techToggle->setIconSize(QSize(13, 13));
+    techToggle->setCursor(Qt::PointingHandCursor);
+
+    auto *techPanel = new QWidget(container);
+    auto *techGrid = new QGridLayout(techPanel);
+    techGrid->setContentsMargins(0, 6, 0, 2);
+    techGrid->setHorizontalSpacing(12);
+    techGrid->setVerticalSpacing(6);
+
+    const auto addTechPair = [techGrid, &styleHeading, &styleValue](const int row, const int colPair, QLabel *k, QLabel *v)
+    {
+        styleHeading(k);
+        styleValue(v);
+        const int baseCol = colPair * 3;
+        techGrid->addWidget(k, row, baseCol);
+        techGrid->addWidget(v, row, baseCol + 1);
+    };
+
+    m_ui->labelInfohash1Val->setFont(monoFont);
+    m_ui->labelInfohash2Val->setFont(monoFont);
+    addTechPair(0, 0, m_ui->labelInfohash1, m_ui->labelInfohash1Val);
+    addTechPair(0, 1, m_ui->labelInfohash2, m_ui->labelInfohash2Val);
+    addTechPair(1, 0, m_ui->labelWasted, m_ui->labelWastedVal);
+    addTechPair(1, 1, m_ui->labelReannounceIn, m_ui->labelReannounceInVal);
+    addTechPair(2, 0, m_ui->labelPrivate, m_ui->labelPrivateVal);
+    addTechPair(2, 1, m_ui->labelLastSeenComplete, m_ui->labelLastSeenCompleteVal);
+    addTechPair(3, 0, m_ui->labelCreatedOn, m_ui->labelCreatedOnVal);
+    addTechPair(3, 1, m_ui->labelCreatedBy, m_ui->labelCreatedByVal);
+    addTechPair(4, 0, m_ui->labelPopularity, m_ui->labelPopularityVal);
+    addTechPair(4, 1, m_ui->labelComment, m_ui->labelCommentVal);
+    techGrid->setColumnMinimumWidth(2, 24);
+    techGrid->setColumnStretch(1, 1);
+    techGrid->setColumnStretch(4, 1);
+
+    techPanel->setVisible(false);
+    const auto refreshTechIcon = [techToggle]()
+    {
+        const auto *mgr = UIThemeManager::instance();
+        if (!mgr || !mgr->isModernThemeActive())
+            return;
+        const ModernTheme::SurfaceTokens surfaces = ModernTheme::surfaceTokens(mgr->isModernDarkMode());
+        const QString iconName = techToggle->isChecked() ? u"chevron-up"_s : u"chevron-down"_s;
+        techToggle->setIcon(ModernTheme::tintedIcon(iconName, surfaces.textMeta, 13));
+    };
+    refreshTechIcon();
+    connect(techToggle, &QToolButton::toggled, this, [techPanel, refreshTechIcon](const bool open)
+    {
+        techPanel->setVisible(open);
+        refreshTechIcon();
+    });
+    connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, refreshTechIcon);
+
+    m_ui->verticalLayout_2->addWidget(techToggle);
+    m_ui->verticalLayout_2->addWidget(techPanel);
+    m_ui->verticalLayout_2->addStretch(1);
 }

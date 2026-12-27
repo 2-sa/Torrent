@@ -38,6 +38,9 @@
 #include "filterpatternformat.h"
 
 class LineEdit;
+class QPushButton;
+class QStackedWidget;
+class QToolButton;
 
 namespace BitTorrent
 {
@@ -98,6 +101,9 @@ private:
     void saveTorrentFile();
     void showContentFilterContextMenu();
     void setContentFilterPattern();
+    void setupModernLayout();
+    void setModernTabIndex(int index);
+    void updateModernThemeAssets();
 
     Ui::AddNewTorrentDialog *m_ui = nullptr;
     std::unique_ptr<TorrentContentAdaptor> m_contentAdaptor;
@@ -105,10 +111,19 @@ private:
     int m_downloadPathIndex = -1;
     bool m_useDownloadPath = false;
     LineEdit *m_filterLine = nullptr;
+    bool m_modernLayoutActive = false;
+    QStackedWidget *m_modernStack = nullptr;
+    QPushButton *m_modernSettingsTabBtn = nullptr;
+    QPushButton *m_modernFilesTabBtn = nullptr;
+    QToolButton *m_modernAdvancedToggle = nullptr;
+    QWidget *m_modernAdvancedPanel = nullptr;
+    QToolButton *m_modernDetailsToggle = nullptr;
+    QWidget *m_modernDetailsPanel = nullptr;
 
     std::shared_ptr<Context> m_currentContext;
 
     SettingValue<QSize> m_storeDialogSize;
+    SettingValue<QSize> m_storeModernDialogSize;
     SettingValue<QString> m_storeDefaultCategory;
     SettingValue<bool> m_storeRememberLastSavePath;
     SettingValue<QByteArray> m_storeTreeHeaderState;

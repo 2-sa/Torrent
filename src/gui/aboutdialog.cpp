@@ -36,6 +36,7 @@
 #include "base/utils/io.h"
 #include "base/utils/misc.h"
 #include "base/version.h"
+#include "moderntheme.h"
 #include "ui_aboutdialog.h"
 #include "uithememanager.h"
 #include "utils.h"
@@ -55,10 +56,21 @@ AboutDialog::AboutDialog(QWidget *parent)
 {
     m_ui->setupUi(this);
 
+    const auto *themeMgr = UIThemeManager::instance();
+    const bool modernTheme = themeMgr && themeMgr->isModernThemeActive();
+
     // Title
     m_ui->labelName->setText(QStringLiteral("<b><h2>qBittorrent " QBT_VERSION "</h2></b>"));
 
-    m_ui->logo->setPixmap(UIThemeManager::instance()->getScaledPixmap(u"qbittorrent-tray"_s, 32));
+    if (modernTheme)
+    {
+        const ModernTheme::AccentSpec accent = ModernTheme::accentById(themeMgr->modernAccentId());
+        m_ui->logo->setPixmap(ModernTheme::brandMarkIcon(accent, themeMgr->isModernDarkMode(), 34).pixmap(34, 34));
+    }
+    else
+    {
+        m_ui->logo->setPixmap(themeMgr->getScaledPixmap(u"qbittorrent-tray"_s, 32));
+    }
 
     // About
     const QString aboutText =
@@ -81,7 +93,23 @@ AboutDialog::AboutDialog(QWidget *parent)
             , tr("Donate:"));
     m_ui->labelAbout->setText(aboutText);
 
-    m_ui->labelMascot->setPixmap(Utils::Gui::scaledPixmap(Path(u":/icons/mascot.png"_s)));
+    if (modernTheme)
+    {
+        m_ui->labelMascot->setVisible(false);
+        m_ui->textBrowserThanks->setFrameShape(QFrame::NoFrame);
+        m_ui->textBrowserTranslation->setFrameShape(QFrame::NoFrame);
+        m_ui->textBrowserLicense->setFrameShape(QFrame::NoFrame);
+        m_ui->btnCopyToClipboard->setFixedHeight(28);
+        if (QLayout *rootLayout = layout())
+        {
+            rootLayout->setContentsMargins(16, 14, 16, 14);
+            rootLayout->setSpacing(10);
+        }
+    }
+    else
+    {
+        m_ui->labelMascot->setPixmap(Utils::Gui::scaledPixmap(Path(u":/icons/mascot.png"_s)));
+    }
 
     // Thanks
     if (const auto readResult = Utils::IO::readFile(Path(u":/thanks.html"_s), -1, QIODevice::Text))

@@ -37,15 +37,23 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QClipboard>
+#include <QCoreApplication>
 #include <QDebug>
 #include <QDesktopServices>
 #include <QDialogButtonBox>
 #include <QEvent>
 #include <QFileDialog>
 #include <QFormLayout>
+#include <QFrame>
 #include <QGroupBox>
+#include <QHBoxLayout>
+#include <QLabel>
 #include <QMessageBox>
 #include <QPixmap>
+#include <QRadioButton>
+#include <QScrollArea>
+#include <QShortcut>
+#include <QStyle>
 #include <QStyleFactory>
 #include <QSystemTrayIcon>
 
@@ -79,6 +87,7 @@
 #include "banlistoptionsdialog.h"
 #include "interfaces/iguiapplication.h"
 #include "ipsubnetwhitelistoptionsdialog.h"
+#include "lineedit.h"
 #include "moderntheme.h"
 #include "rss/automatedrssdownloader.h"
 #include "ui_optionsdialog.h"
@@ -259,12 +268,17 @@ OptionsDialog::OptionsDialog(IGUIApplication *app, QWidget *parent)
     for (QSpinBox *widget : asConst(findChildren<QSpinBox *>()))
         widget->installEventFilter(wheelEventEater);
 
+    if (UIThemeManager::instance()->isModernThemeActive())
+        setupModernLayout();
+
     m_ui->tabSelection->setCurrentRow(m_storeLastViewedPage);
+    if (m_modernLayoutActive)
+        syncModernNavigation(m_ui->tabSelection->currentRow());
 
     if (const QSize dialogSize = m_storeDialogSize; dialogSize.isValid())
         resize(dialogSize);
     else if (UIThemeManager::instance()->isModernThemeActive())
-        resize(900, 620);
+        resize(820, 600);
 }
 
 OptionsDialog::~OptionsDialog()
@@ -272,10 +286,13 @@ OptionsDialog::~OptionsDialog()
     // save dialog states
     m_storeDialogSize = size();
 
-    QStringList hSplitterSizes;
-    for (const int size : asConst(m_ui->hsplitter->sizes()))
-        hSplitterSizes.append(QString::number(size));
-    m_storeHSplitterSize = hSplitterSizes;
+    if (!m_modernLayoutActive)
+    {
+        QStringList hSplitterSizes;
+        for (const int size : asConst(m_ui->hsplitter->sizes()))
+            hSplitterSizes.append(QString::number(size));
+        m_storeHSplitterSize = hSplitterSizes;
+    }
 
     m_storeLastViewedPage = m_ui->tabSelection->currentRow();
 
@@ -1691,11 +1708,17 @@ void OptionsDialog::changePage(QListWidgetItem *current, QListWidgetItem *previo
 {
     if (!current)
         current = previous;
-    m_ui->tabOption->setCurrentIndex(m_ui->tabSelection->row(current));
+    const int row = m_ui->tabSelection->row(current);
+    m_ui->tabOption->setCurrentIndex(row);
+    if (m_modernLayoutActive)
+        syncModernNavigation(row);
 }
 
 void OptionsDialog::loadSplitterState()
 {
+    if (m_modernLayoutActive)
+        return;
+
     // width has been modified, use height as width reference instead
     const int width = m_ui->tabSelection->item(TAB_UI)->sizeHint().height() * 2;
     const QStringList defaultSizes = {QString::number(width), QString::number(m_ui->hsplitter->width() - width)};
@@ -2397,4 +2420,282 @@ void OptionsDialog::setupModernAppearanceControls()
         interfaceLayout->insertWidget(insertIdx, modernGroup);
     else
         interfaceLayout->addWidget(modernGroup);
+}
+
+namespace
+{
+    struct ModernSettingsCategory
+    {
+        int titleTabIndex = 0;
+        QList<int> pageTabs;
+    };
+
+    QList<ModernSettingsCategory> modernSettingsCategories()
+    {
+        return {
+            {0, {0, 1}},          // Behavior + Downloads
+            {2, {3, 2, 4}},       // Speed + Connection + BitTorrent
+            {5, {5, 6}},          // Search + RSS
+#ifdef DISABLE_WEBUI
+            {8, {8}}              // Advanced
+#else
+            {8, {7, 8}}           // WebUI + Advanced
+#endif
+        };
+    }
+
+    int categoryForTab(const int tabIndex)
+    {
+        const auto categories = modernSettingsCategories();
+        for (int c = 0; c < categories.size(); ++c)
+        {
+            if (categories[c].pageTabs.contains(tabIndex))
+                return c;
+        }
+        return 0;
+    }
+
+    bool groupBoxMatchesQuery(const QGroupBox *box, const QString &query)
+    {
+        if (box->title().contains(query, Qt::CaseInsensitive))
+            return true;
+
+        for (const QLabel *lbl : box->findChildren<QLabel *>())
+        {
+            if (lbl->text().contains(query, Qt::CaseInsensitive))
+                return true;
+        }
+        for (const QAbstractButton *btn : box->findChildren<QAbstractButton *>())
+        {
+            if (btn->text().contains(query, Qt::CaseInsensitive))
+                return true;
+        }
+        for (const QGroupBox *childBox : box->findChildren<QGroupBox *>())
+        {
+            if (childBox->title().contains(query, Qt::CaseInsensitive))
+                return true;
+        }
+        return false;
+    }
+}
+
+void OptionsDialog::setupModernLayout()
+{
+    m_modernLayoutActive = true;
+
+    // Hide legacy vertical sidebar while preserving it as the canonical tab index model
+    m_ui->tabSelection->setVisible(false);
+    m_ui->hsplitter->setHandleWidth(0);
+
+    // Strip outer frames on all scroll areas and flatten nested QGroupBoxes
+    for (QScrollArea *area : m_ui->tabOption->findChildren<QScrollArea *>())
+    {
+        area->setFrameShape(QFrame::NoFrame);
+        if (area->viewport())
+            area->viewport()->setAutoFillBackground(false);
+    }
+    for (QGroupBox *box : m_ui->tabOption->findChildren<QGroupBox *>())
+    {
+        QWidget *ancestor = box->parentWidget();
+        while (ancestor && (ancestor != m_ui->tabOption))
+        {
+            if (qobject_cast<QGroupBox *>(ancestor))
+            {
+                box->setProperty("modernNestedGroup", true);
+                box->setFlat(true);
+                box->style()->unpolish(box);
+                box->style()->polish(box);
+                break;
+            }
+            ancestor = ancestor->parentWidget();
+        }
+    }
+
+    // Row 1: Primary 4 categories + live search input
+    auto *topBar = new QFrame(this);
+    topBar->setObjectName(u"modernSettingsTopBar"_s);
+    auto *topLayout = new QHBoxLayout(topBar);
+    topLayout->setContentsMargins(14, 2, 14, 0);
+    topLayout->setSpacing(4);
+
+    const auto categories = modernSettingsCategories();
+    m_modernCategoryBtns.clear();
+    for (int i = 0; i < categories.size(); ++i)
+    {
+        const QString title = m_ui->tabSelection->item(categories[i].titleTabIndex)->text();
+        auto *btn = new QPushButton(title, topBar);
+        btn->setProperty("modernPropTab", true);
+        btn->setFlat(true);
+        btn->setCursor(Qt::PointingHandCursor);
+        connect(btn, &QPushButton::clicked, this, [this, i]() { selectModernCategory(i); });
+        topLayout->addWidget(btn);
+        m_modernCategoryBtns.append(btn);
+    }
+
+    topLayout->addStretch(1);
+
+    m_modernSearchEdit = new LineEdit(topBar);
+    m_modernSearchEdit->setPlaceholderText(QCoreApplication::translate("MainWindow", "Search"));
+    m_modernSearchEdit->setFixedWidth(190);
+    m_modernSearchEdit->setFixedHeight(28);
+    m_modernSearchEdit->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    connect(m_modernSearchEdit, &LineEdit::textChanged, this, &ThisType::filterModernSettings);
+    topLayout->addWidget(m_modernSearchEdit);
+
+    const auto *focusSearchHotkey = new QShortcut(QKeySequence::Find, this);
+    connect(focusSearchHotkey, &QShortcut::activated, this, [this]()
+    {
+        if (m_modernSearchEdit)
+        {
+            m_modernSearchEdit->setFocus();
+            m_modernSearchEdit->selectAll();
+        }
+    });
+
+    // Row 2: Sub-tab pill bar
+    auto *subBar = new QFrame(this);
+    subBar->setObjectName(u"modernSettingsSubBar"_s);
+    m_modernSubTabLayout = new QHBoxLayout(subBar);
+    m_modernSubTabLayout->setContentsMargins(14, 6, 14, 6);
+    m_modernSubTabLayout->setSpacing(6);
+    m_modernSubTabLayout->addStretch(1);
+
+    // Clean bordered footer bar for buttonBox
+    auto *footerFrame = new QFrame(this);
+    footerFrame->setObjectName(u"modernPropTabFrame"_s);
+    auto *footerLayout = new QHBoxLayout(footerFrame);
+    footerLayout->setContentsMargins(14, 8, 14, 8);
+    footerLayout->addWidget(m_ui->buttonBox);
+
+    if (QPushButton *okBtn = m_ui->buttonBox->button(QDialogButtonBox::Ok))
+        okBtn->setFixedHeight(28);
+    if (QPushButton *cancelBtn = m_ui->buttonBox->button(QDialogButtonBox::Cancel))
+        cancelBtn->setFixedHeight(28);
+    if (m_applyButton)
+        m_applyButton->setFixedHeight(28);
+
+    m_ui->verticalLayout_3->setContentsMargins(0, 0, 0, 0);
+    m_ui->verticalLayout_3->setSpacing(0);
+    m_ui->verticalLayout_3->insertWidget(0, topBar);
+    m_ui->verticalLayout_3->insertWidget(1, subBar);
+    m_ui->verticalLayout_3->addWidget(footerFrame);
+
+    connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, [this]()
+    {
+        if (const auto *mgr = UIThemeManager::instance(); mgr && mgr->isModernThemeActive())
+            ModernTheme::applyWindowTitleBarTheme(this, mgr->isModernDarkMode());
+    });
+}
+
+void OptionsDialog::selectModernCategory(const int categoryIndex)
+{
+    const auto categories = modernSettingsCategories();
+    if ((categoryIndex < 0) || (categoryIndex >= categories.size()))
+        return;
+
+    const int currentRow = m_ui->tabSelection->currentRow();
+    if (categories[categoryIndex].pageTabs.contains(currentRow))
+    {
+        syncModernNavigation(currentRow);
+        return;
+    }
+
+    m_ui->tabSelection->setCurrentRow(categories[categoryIndex].pageTabs.first());
+}
+
+void OptionsDialog::syncModernNavigation(const int tabIndex)
+{
+    if (!m_modernLayoutActive || !m_modernSubTabLayout)
+        return;
+
+    const auto categories = modernSettingsCategories();
+    const int activeCategory = categoryForTab(tabIndex);
+
+    for (int i = 0; i < m_modernCategoryBtns.size(); ++i)
+    {
+        QPushButton *btn = m_modernCategoryBtns[i];
+        btn->setProperty("modernPropTabActive", i == activeCategory);
+        btn->style()->unpolish(btn);
+        btn->style()->polish(btn);
+    }
+
+    // Rebuild sub-tab pills for the active category
+    for (QPushButton *oldBtn : asConst(m_modernSubTabBtns))
+    {
+        m_modernSubTabLayout->removeWidget(oldBtn);
+        delete oldBtn;
+    }
+    m_modernSubTabBtns.clear();
+
+    const QList<int> &subTabs = categories[activeCategory].pageTabs;
+    for (int i = 0; i < subTabs.size(); ++i)
+    {
+        const int pageIdx = subTabs[i];
+        if ((pageIdx < 0) || (pageIdx >= m_ui->tabSelection->count()) || m_ui->tabSelection->item(pageIdx)->isHidden())
+            continue;
+
+        auto *pill = new QPushButton(m_ui->tabSelection->item(pageIdx)->text(), m_modernSubTabLayout->parentWidget());
+        pill->setProperty("modernSubTab", true);
+        pill->setProperty("modernSubTabActive", pageIdx == tabIndex);
+        pill->setFlat(true);
+        pill->setCursor(Qt::PointingHandCursor);
+        connect(pill, &QPushButton::clicked, this, [this, pageIdx]()
+        {
+            m_ui->tabSelection->setCurrentRow(pageIdx);
+        });
+        m_modernSubTabLayout->insertWidget(m_modernSubTabBtns.size(), pill);
+        m_modernSubTabBtns.append(pill);
+    }
+}
+
+void OptionsDialog::filterModernSettings(const QString &query)
+{
+    const QString trimmed = query.trimmed();
+    int firstMatchingPage = -1;
+    bool currentPageHasMatch = false;
+    const int currentRow = m_ui->tabSelection->currentRow();
+
+    for (int pageIdx = 0; pageIdx < m_ui->tabOption->count(); ++pageIdx)
+    {
+        QWidget *page = m_ui->tabOption->widget(pageIdx);
+        if (!page)
+            continue;
+
+        if (pageIdx == TAB_ADVANCED)
+        {
+            const bool pageMatches = trimmed.isEmpty()
+                || m_ui->tabSelection->item(TAB_ADVANCED)->text().contains(trimmed, Qt::CaseInsensitive);
+            if (pageMatches && (firstMatchingPage < 0))
+                firstMatchingPage = pageIdx;
+            if (pageMatches && (pageIdx == currentRow))
+                currentPageHasMatch = true;
+            continue;
+        }
+
+        bool pageMatched = trimmed.isEmpty()
+            || m_ui->tabSelection->item(pageIdx)->text().contains(trimmed, Qt::CaseInsensitive);
+
+        for (QGroupBox *box : page->findChildren<QGroupBox *>())
+        {
+            // Only toggle visibility of top-level QGroupBoxes (not nested ones)
+            if (box->property("modernNestedGroup").toBool())
+                continue;
+
+            const bool boxMatch = trimmed.isEmpty() || groupBoxMatchesQuery(box, trimmed);
+            box->setVisible(boxMatch);
+            if (boxMatch)
+                pageMatched = true;
+        }
+
+        if (pageMatched)
+        {
+            if (firstMatchingPage < 0)
+                firstMatchingPage = pageIdx;
+            if (pageIdx == currentRow)
+                currentPageHasMatch = true;
+        }
+    }
+
+    if (!trimmed.isEmpty() && !currentPageHasMatch && (firstMatchingPage >= 0))
+        m_ui->tabSelection->setCurrentRow(firstMatchingPage);
 }
