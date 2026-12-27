@@ -51,6 +51,7 @@
 #include "gui/autoexpandabledialog.h"
 #include "gui/interfaces/iguiapplication.h"
 #include "gui/lineedit.h"
+#include "gui/moderntheme.h"
 #include "gui/uithememanager.h"
 #include "gui/utils/keysequence.h"
 #include "articlelistwidget.h"
@@ -120,15 +121,45 @@ RSSWidget::RSSWidget(IGUIApplication *app, QWidget *parent)
     m_ui->actionRename->setIcon(UIThemeManager::instance()->getIcon(u"edit-rename"_s));
     m_ui->actionUpdate->setIcon(UIThemeManager::instance()->getIcon(u"view-refresh"_s));
     m_ui->actionUpdateAllFeeds->setIcon(UIThemeManager::instance()->getIcon(u"view-refresh"_s));
+    const bool modernTheme = UIThemeManager::instance()->isModernThemeActive();
 #ifndef Q_OS_MACOS
-    m_ui->newFeedButton->setIcon(UIThemeManager::instance()->getIcon(u"list-add"_s));
-    m_ui->markReadButton->setIcon(UIThemeManager::instance()->getIcon(u"task-complete"_s, u"mail-mark-read"_s));
-    m_ui->updateAllButton->setIcon(UIThemeManager::instance()->getIcon(u"view-refresh"_s));
-    m_ui->rssDownloaderBtn->setIcon(UIThemeManager::instance()->getIcon(u"downloading"_s, u"download"_s));
+    if (!modernTheme)
+    {
+        m_ui->newFeedButton->setIcon(UIThemeManager::instance()->getIcon(u"list-add"_s));
+        m_ui->markReadButton->setIcon(UIThemeManager::instance()->getIcon(u"task-complete"_s, u"mail-mark-read"_s));
+        m_ui->updateAllButton->setIcon(UIThemeManager::instance()->getIcon(u"view-refresh"_s));
+        m_ui->rssDownloaderBtn->setIcon(UIThemeManager::instance()->getIcon(u"downloading"_s, u"download"_s));
+    }
 #endif
 
     m_rssFilter->setMaximumWidth(200);
     m_rssFilter->setPlaceholderText(tr("Filter feed items..."));
+
+    if (modernTheme)
+    {
+        m_ui->newFeedButton->setFixedHeight(28);
+        m_ui->markReadButton->setFixedHeight(28);
+        m_ui->updateAllButton->setFixedHeight(28);
+        m_ui->rssDownloaderBtn->setFixedHeight(28);
+        m_rssFilter->setFixedHeight(28);
+
+        m_ui->feedListWidget->setFrameShape(QFrame::NoFrame);
+        m_ui->articleListWidget->setFrameShape(QFrame::NoFrame);
+        m_ui->textBrowser->setFrameShape(QFrame::NoFrame);
+
+        const ModernTheme::SurfaceTokens surfaces = ModernTheme::surfaceTokens(UIThemeManager::instance()->isModernDarkMode());
+        QFont warnFont = m_ui->labelWarn->font();
+        warnFont.setItalic(false);
+        m_ui->labelWarn->setFont(warnFont);
+        QString warnHtml = m_ui->labelWarn->text();
+        warnHtml.replace(u"#ff0000"_s, surfaces.warn.name(), Qt::CaseInsensitive);
+        m_ui->labelWarn->setText(warnHtml);
+
+        QFont newsFont = m_ui->news_lbl->font();
+        newsFont.setBold(false);
+        m_ui->news_lbl->setFont(newsFont);
+        m_ui->news_lbl->setObjectName(u"modernSectionHeading"_s);
+    }
 
     const int spacerIndex = m_ui->horizontalLayout->indexOf(m_ui->spacer1);
     m_ui->horizontalLayout->insertWidget((spacerIndex + 1), m_rssFilter);

@@ -187,6 +187,7 @@ OptionsDialog::OptionsDialog(IGUIApplication *app, QWidget *parent)
 
     if (UIThemeManager::instance()->isModernThemeActive())
     {
+        m_ui->tabSelection->unsetLayoutDirection();
         m_ui->tabSelection->setViewMode(QListView::ListMode);
         m_ui->tabSelection->setSpacing(2);
         m_ui->tabSelection->setMinimumWidth(172);

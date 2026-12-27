@@ -51,6 +51,7 @@
 #include "base/utils/string.h"
 #include "gui/addtorrentparamswidget.h"
 #include "gui/autoexpandabledialog.h"
+#include "gui/moderntheme.h"
 #include "gui/torrentcategorydialog.h"
 #include "gui/uithememanager.h"
 #include "gui/utils.h"
@@ -92,6 +93,31 @@ AutomatedRssDownloader::AutomatedRssDownloader(QWidget *parent)
     m_ui->renameRuleBtn->setIcon(UIThemeManager::instance()->getIcon(u"edit-rename"_s));
     m_ui->removeRuleBtn->setIcon(UIThemeManager::instance()->getIcon(u"edit-clear"_s, u"list-remove"_s));
     m_ui->addRuleBtn->setIcon(UIThemeManager::instance()->getIcon(u"list-add"_s));
+
+    if (const auto *themeMgr = UIThemeManager::instance(); themeMgr->isModernThemeActive())
+    {
+        for (QToolButton *btn : {m_ui->cloneRuleBtn, m_ui->renameRuleBtn, m_ui->removeRuleBtn, m_ui->addRuleBtn})
+        {
+            btn->setFixedSize(28, 28);
+            btn->setIconSize(QSize(16, 16));
+        }
+
+        m_ui->ruleList->setFrameShape(QFrame::NoFrame);
+        m_ui->listFeeds->setFrameShape(QFrame::NoFrame);
+        m_ui->matchingArticlesTree->setFrameShape(QFrame::NoFrame);
+
+        QFont warnFont = m_ui->labelWarn->font();
+        warnFont.setItalic(false);
+        m_ui->labelWarn->setFont(warnFont);
+
+        const auto refreshWarnColor = [this]()
+        {
+            const ModernTheme::SurfaceTokens surfaces = ModernTheme::surfaceTokens(UIThemeManager::instance()->isModernDarkMode());
+            m_ui->labelWarn->setStyleSheet(u"color: %1;"_s.arg(surfaces.warn.name()));
+        };
+        refreshWarnColor();
+        connect(themeMgr, &UIThemeManager::themeChanged, this, refreshWarnColor);
+    }
 
     m_ui->cloneRuleBtn->setToolTip(u"%1\n%2"_s.arg(tr("Clone selected rule to a new rule.")
         , tr("The cloned rule will be set as disabled and the downloaded episodes history will be cleared.")));
@@ -786,7 +812,10 @@ void AutomatedRssDownloader::updateMustLineValidity()
     }
     else
     {
-        m_ui->lineContains->setStyleSheet(u"QLineEdit { color: #ff0000; }"_s);
+        const QString invalidColor = UIThemeManager::instance()->isModernThemeActive()
+            ? ModernTheme::surfaceTokens(UIThemeManager::instance()->isModernDarkMode()).danger.name()
+            : u"#ff0000"_s;
+        m_ui->lineContains->setStyleSheet(u"QLineEdit { color: %1; }"_s.arg(invalidColor));
         m_ui->labelMustStat->setPixmap(UIThemeManager::instance()->getIcon(u"dialog-warning"_s, u"task-attention"_s).pixmap(16, 16));
         m_ui->labelMustStat->setToolTip(error);
     }
@@ -833,7 +862,10 @@ void AutomatedRssDownloader::updateMustNotLineValidity()
     }
     else
     {
-        m_ui->lineNotContains->setStyleSheet(u"QLineEdit { color: #ff0000; }"_s);
+        const QString invalidColor = UIThemeManager::instance()->isModernThemeActive()
+            ? ModernTheme::surfaceTokens(UIThemeManager::instance()->isModernDarkMode()).danger.name()
+            : u"#ff0000"_s;
+        m_ui->lineNotContains->setStyleSheet(u"QLineEdit { color: %1; }"_s.arg(invalidColor));
         m_ui->labelMustNotStat->setPixmap(UIThemeManager::instance()->getIcon(u"dialog-warning"_s, u"task-attention"_s).pixmap(16, 16));
         m_ui->labelMustNotStat->setToolTip(error);
     }
@@ -851,7 +883,10 @@ void AutomatedRssDownloader::updateEpisodeFilterValidity()
     }
     else
     {
-        m_ui->lineEFilter->setStyleSheet(u"QLineEdit { color: #ff0000; }"_s);
+        const QString invalidColor = UIThemeManager::instance()->isModernThemeActive()
+            ? ModernTheme::surfaceTokens(UIThemeManager::instance()->isModernDarkMode()).danger.name()
+            : u"#ff0000"_s;
+        m_ui->lineEFilter->setStyleSheet(u"QLineEdit { color: %1; }"_s.arg(invalidColor));
         m_ui->labelEpFilterStat->setPixmap(UIThemeManager::instance()->getIcon(u"dialog-warning"_s, u"task-attention"_s).pixmap(16, 16));
     }
 }

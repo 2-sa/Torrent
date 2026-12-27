@@ -130,6 +130,7 @@ private:
 
     quint64 maxYValue() const;
     const DataCircularBuffer &currentData() const;
+    void applyThemeColors();
 
     Averager m_averager5Min {5min, 1s};
     Averager m_averager30Min {30min, 6s};

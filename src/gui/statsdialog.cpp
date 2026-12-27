@@ -30,6 +30,8 @@
 
 #include <algorithm>
 
+#include <QGridLayout>
+
 #include "base/bittorrent/cachestatus.h"
 #include "base/bittorrent/session.h"
 #include "base/bittorrent/sessionstatus.h"
@@ -38,6 +40,7 @@
 #include "base/utils/misc.h"
 #include "base/utils/string.h"
 #include "ui_statsdialog.h"
+#include "uithememanager.h"
 #include "utils.h"
 
 #define SETTINGS_KEY(name) u"StatisticsDialog/" name
@@ -48,6 +51,18 @@ StatsDialog::StatsDialog(QWidget *parent)
     , m_storeDialogSize(SETTINGS_KEY(u"Size"_s))
 {
     m_ui->setupUi(this);
+
+    if (UIThemeManager::instance()->isModernThemeActive())
+    {
+        for (QGridLayout *grid : asConst(findChildren<QGridLayout *>()))
+        {
+            for (int r = 0; r < grid->rowCount(); ++r)
+            {
+                if (QLayoutItem *item = grid->itemAtPosition(r, 1); item && item->alignment().testFlag(Qt::AlignRight))
+                    item->setAlignment(Qt::AlignTrailing | Qt::AlignVCenter);
+            }
+        }
+    }
 
 #ifdef QBT_USES_LIBTORRENT2
     m_ui->labelCacheHitsText->hide();

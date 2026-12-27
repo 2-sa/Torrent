@@ -35,6 +35,7 @@
 #include <algorithm>
 #include <chrono>
 
+#include <QAbstractItemView>
 #include <QAction>
 #include <QActionGroup>
 #include <QClipboard>
@@ -53,6 +54,7 @@
 #include <QOverload>
 #include <QProcess>
 #include <QPushButton>
+#include <QScreen>
 #include <QShortcut>
 #include <QSplitter>
 #include <QStatusBar>
@@ -1015,7 +1017,12 @@ void MainWindow::displaySearchTab()
     if (!m_searchWidget)
     {
         m_ui->actionSearchWidget->setChecked(true);
-        displaySearchTab(true);
+        on_actionSearchWidget_triggered();
+        if (!m_searchWidget)
+        {
+            updateModernHeaderAndRail();
+            return;
+        }
     }
 
     m_tabs->setCurrentWidget(m_searchWidget);
@@ -1663,7 +1670,8 @@ void MainWindow::on_actionOptions_triggered()
 void MainWindow::on_actionTopToolBar_triggered()
 {
     const bool isVisible = static_cast<QAction *>(sender())->isChecked();
-    m_ui->toolBar->setVisible(isVisible);
+    if (!m_modernHeaderBar)
+        m_ui->toolBar->setVisible(isVisible);
     Preferences::instance()->setToolbarDisplayed(isVisible);
 }
 
@@ -1774,20 +1782,21 @@ void MainWindow::handleUpdateCheckFinished(ProgramUpdater *updater, const bool i
         updater->deleteLater();
     };
 
-    const ProgramUpdater::Version newVersion = updater->getNewVersion();
-    if (newVersion.isValid())
+    const QString newVersion = updater->getNewVersionString();
+    if (!newVersion.isEmpty())
     {
         if (!invokedByUser && !isVisible())
         {
             app()->desktopIntegration()->showNotification(tr("qBittorrent Update Available")
-                , tr("Use Check for Updates to download version %1.").arg(newVersion.toString()));
+                , tr("Use Check for Updates to download version %1.").arg(newVersion));
             cleanup();
             return;
         }
 
+        const QString changelogUrl = updater->getChangelogUrl().toString().toHtmlEscaped();
         const QString msg {tr("A new version is available.") + u"<br/>"
-            + tr("Do you want to download %1?").arg(newVersion.toString()) + u"<br/><br/>"
-            + u"<a href=\"https://www.qbittorrent.org/news\">%1</a>"_s.arg(tr("Open changelog..."))};
+            + tr("Do you want to download %1?").arg(newVersion.toHtmlEscaped()) + u"<br/><br/>"
+            + u"<a href=\"%1\">%2</a>"_s.arg(changelogUrl, tr("Open changelog..."))};
         auto *msgBox = new QMessageBox {QMessageBox::Question, tr("qBittorrent Update Available"), msg
             , (QMessageBox::Yes | QMessageBox::No), this};
         msgBox->setAttribute(Qt::WA_DeleteOnClose);
@@ -2210,6 +2219,7 @@ void MainWindow::setupModernShell()
     m_ui->menubar->setVisible(false);
 #endif
     m_ui->toolBar->setVisible(false);
+    m_ui->actionTopToolBar->setVisible(false);
     m_tabs->setObjectName(u"modernMainTabs"_s);
     m_tabs->tabBar()->hide();
 
@@ -2241,8 +2251,8 @@ void MainWindow::setupModernShell()
     railLayout->addWidget(m_railBrandBtn, 0, Qt::AlignHCenter);
 
     auto *railDivider = new QFrame(m_modernNavRail);
+    railDivider->setObjectName(u"modernRailDivider"_s);
     railDivider->setFixedSize(24, 1);
-    railDivider->setStyleSheet(u"background-color: rgba(255, 255, 255, 0.08); border: none;"_s);
     railLayout->addWidget(railDivider, 0, Qt::AlignHCenter);
 
     const auto makeRailButton = [this](const QString &tooltip, const bool checkable) -> QToolButton *
@@ -2258,6 +2268,22 @@ void MainWindow::setupModernShell()
         return btn;
     };
 
+    QString addLabel = m_ui->actionOpen->text();
+    addLabel.remove(u'&');
+    addLabel.remove(u"..."_s);
+    addLabel.remove(QChar(0x2026));
+    addLabel.remove(u" File"_s, Qt::CaseInsensitive);
+    addLabel.remove(u" ملف"_s);
+    addLabel = addLabel.trimmed();
+
+    m_railAddBtn = new QToolButton(m_modernNavRail);
+    m_railAddBtn->setObjectName(u"modernRailAddBtn"_s);
+    m_railAddBtn->setFixedSize(36, 36);
+    m_railAddBtn->setIconSize(QSize(18, 18));
+    m_railAddBtn->setAutoRaise(true);
+    m_railAddBtn->setCursor(Qt::PointingHandCursor);
+    m_railAddBtn->setToolTip(addLabel.isEmpty() ? tr("Add") : addLabel);
+
     m_railTransfersBtn = makeRailButton(tr("Transfers"), true);
     m_railSearchBtn = makeRailButton(tr("Search"), true);
     m_railRssBtn = makeRailButton(tr("RSS"), true);
@@ -2269,9 +2295,12 @@ void MainWindow::setupModernShell()
     connect(m_railSearchBtn, &QToolButton::clicked, this, qOverload<>(&MainWindow::displaySearchTab));
     connect(m_railRssBtn, &QToolButton::clicked, this, qOverload<>(&MainWindow::displayRSSTab));
     connect(m_railLogBtn, &QToolButton::clicked, this, &MainWindow::displayExecutionLogTab);
+    connect(m_railAddBtn, &QToolButton::clicked, this, &MainWindow::on_actionOpen_triggered);
     connect(m_railMenuBtn, &QToolButton::clicked, this, &MainWindow::showClassicMenuPopup);
     connect(m_railSettingsBtn, &QToolButton::clicked, this, &MainWindow::on_actionOptions_triggered);
 
+    railLayout->addWidget(m_railAddBtn, 0, Qt::AlignHCenter);
+    railLayout->addSpacing(4);
     railLayout->addWidget(m_railTransfersBtn, 0, Qt::AlignHCenter);
     railLayout->addWidget(m_railSearchBtn, 0, Qt::AlignHCenter);
     railLayout->addWidget(m_railRssBtn, 0, Qt::AlignHCenter);
@@ -2302,6 +2331,8 @@ void MainWindow::setupModernShell()
     m_columnFilterComboBox->setMinimumWidth(68);
     m_columnFilterComboBox->setMaximumWidth(110);
     m_columnFilterComboBox->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    if (QAbstractItemView *comboView = m_columnFilterComboBox->view())
+        comboView->setMinimumWidth(160);
 
     auto *filterGroupLayout = new QHBoxLayout;
     filterGroupLayout->setContentsMargins(0, 0, 0, 0);
@@ -2309,24 +2340,9 @@ void MainWindow::setupModernShell()
     filterGroupLayout->addWidget(m_columnFilterEdit);
     filterGroupLayout->addWidget(m_columnFilterComboBox);
 
-    QString addLabel = m_ui->actionOpen->text();
-    addLabel.remove(u'&');
-    addLabel.remove(u"..."_s);
-    addLabel.remove(QChar(0x2026));
-    addLabel = addLabel.trimmed();
-    m_headerAddBtn = new QPushButton(addLabel.isEmpty() ? tr("Add") : addLabel, m_modernHeaderBar);
-    m_headerAddBtn->setObjectName(u"modernAddBtn"_s);
-    m_headerAddBtn->setFixedHeight(28);
-    m_headerAddBtn->setCursor(Qt::PointingHandCursor);
-    m_headerAddBtn->setIconSize(QSize(14, 14));
-    m_headerAddBtn->setToolTip(m_ui->actionOpen->text());
-    connect(m_headerAddBtn, &QPushButton::clicked, this, &MainWindow::on_actionOpen_triggered);
-
     headerLayout->addWidget(m_headerTitleLabel);
     headerLayout->addStretch(1);
     headerLayout->addLayout(filterGroupLayout);
-    headerLayout->addSpacing(8);
-    headerLayout->addWidget(m_headerAddBtn);
 
     innerLayout->addWidget(m_modernHeaderBar);
     innerLayout->addWidget(m_tabs, 1);
@@ -2340,6 +2356,8 @@ void MainWindow::setupModernShell()
     {
         refreshModernShellIcons();
         ModernTheme::applyWindowTitleBarTheme(this, UIThemeManager::instance()->isModernDarkMode());
+        if (m_transferListWidget)
+            m_transferListWidget->doItemsLayout();
     });
 
     updateModernHeaderAndRail();
@@ -2370,13 +2388,12 @@ void MainWindow::refreshModernShellIcons()
         m_railRssBtn->setIcon(ModernTheme::tintedIcon(u"rss"_s, railIconColor(m_railRssBtn), 18));
     if (m_railLogBtn)
         m_railLogBtn->setIcon(ModernTheme::tintedIcon(u"log"_s, railIconColor(m_railLogBtn), 18));
+    if (m_railAddBtn)
+        m_railAddBtn->setIcon(ModernTheme::tintedIcon(u"plus"_s, accent.foreground, 18));
     if (m_railMenuBtn)
         m_railMenuBtn->setIcon(ModernTheme::tintedIcon(u"menu"_s, surfaces.textSecondary, 18));
     if (m_railSettingsBtn)
         m_railSettingsBtn->setIcon(ModernTheme::tintedIcon(u"settings"_s, surfaces.textSecondary, 18));
-
-    if (m_headerAddBtn)
-        m_headerAddBtn->setIcon(ModernTheme::tintedIcon(u"plus"_s, accent.foreground, 14));
 }
 
 void MainWindow::updateModernHeaderAndRail()
@@ -2453,7 +2470,14 @@ void MainWindow::showClassicMenuPopup()
         const QSize menuSize = menu.sizeHint();
         const int xOffset = (layoutDirection() == Qt::RightToLeft) ? (-menuSize.width() - 6) : (m_railMenuBtn->width() + 6);
         const int yOffset = m_railMenuBtn->height() - menuSize.height();
-        menu.exec(m_railMenuBtn->mapToGlobal(QPoint(xOffset, yOffset)));
+        QPoint pos = m_railMenuBtn->mapToGlobal(QPoint(xOffset, yOffset));
+        if (const QScreen *scr = screen())
+        {
+            const QRect bounds = scr->availableGeometry();
+            pos.setX(qBound(bounds.left(), pos.x(), qMax(bounds.left(), bounds.right() - menuSize.width())));
+            pos.setY(qBound(bounds.top(), pos.y(), qMax(bounds.top(), bounds.bottom() - menuSize.height())));
+        }
+        menu.exec(pos);
     }
     else
     {

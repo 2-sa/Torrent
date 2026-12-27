@@ -29,10 +29,9 @@
 using namespace Qt::Literals::StringLiterals;
 
 CommandPaletteDialog::CommandPaletteDialog(QWidget *parent)
-    : QDialog(parent, Qt::Dialog | Qt::FramelessWindowHint)
+    : QDialog(parent, Qt::Popup | Qt::FramelessWindowHint)
 {
     setObjectName(u"commandPaletteDialog"_s);
-    setModal(true);
     setFixedWidth(520);
     setMaximumHeight(420);
 
@@ -50,12 +49,12 @@ CommandPaletteDialog::CommandPaletteDialog(QWidget *parent)
     m_list->setObjectName(u"commandPaletteList"_s);
     m_list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_list->setUniformItemSizes(true);
+    m_list->installEventFilter(this);
 
     layout->addWidget(m_input);
     layout->addWidget(m_list, 1);
 
     connect(m_input, &QLineEdit::textChanged, this, &CommandPaletteDialog::populateList);
-    connect(m_list, &QListWidget::itemActivated, this, &CommandPaletteDialog::activateItem);
     connect(m_list, &QListWidget::itemClicked, this, &CommandPaletteDialog::activateItem);
 }
 
@@ -67,24 +66,27 @@ void CommandPaletteDialog::setEntries(const QList<CommandEntry> &entries)
 
 void CommandPaletteDialog::openAndFocus()
 {
+    m_activated = false;
     m_input->clear();
     populateList({});
 
     if (parentWidget())
     {
-        const QRect parentRect = parentWidget()->geometry();
-        const int x = parentRect.x() + (parentRect.width() - width()) / 2;
-        const int y = parentRect.y() + qMax(64, parentRect.height() / 6);
+        const QPoint topLeft = parentWidget()->mapToGlobal(QPoint(0, 0));
+        const int x = topLeft.x() + (parentWidget()->width() - width()) / 2;
+        const int y = topLeft.y() + qMax(64, parentWidget()->height() / 6);
         move(x, y);
     }
 
-    open();
+    show();
+    raise();
+    activateWindow();
     m_input->setFocus(Qt::PopupFocusReason);
 }
 
 bool CommandPaletteDialog::eventFilter(QObject *watched, QEvent *event)
 {
-    if ((watched == m_input) && (event->type() == QEvent::KeyPress))
+    if (((watched == m_input) || (watched == m_list)) && (event->type() == QEvent::KeyPress))
     {
         const auto *keyEvent = static_cast<QKeyEvent *>(event);
         switch (keyEvent->key())
@@ -143,13 +145,14 @@ void CommandPaletteDialog::populateList(const QString &query)
 
 void CommandPaletteDialog::activateItem(const QListWidgetItem *item)
 {
-    if (!item)
+    if (m_activated || !item)
         return;
 
     const qsizetype index = item->data(Qt::UserRole).value<qsizetype>();
     if ((index < 0) || (index >= m_entries.size()))
         return;
 
+    m_activated = true;
     const auto callback = m_entries[index].callback;
     accept();
     if (callback)

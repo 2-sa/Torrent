@@ -57,4 +57,5 @@ private:
     QLineEdit *m_input = nullptr;
     QListWidget *m_list = nullptr;
     QList<CommandEntry> m_entries;
+    bool m_activated = false;
 };

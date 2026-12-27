@@ -483,7 +483,10 @@ QVariant TorrentContentModel::headerData(int section, Qt::Orientation orientatio
         if ((section == TorrentContentModelItem::COL_SIZE)
             || (section == TorrentContentModelItem::COL_REMAINING))
         {
-            return QVariant {Qt::AlignRight | Qt::AlignVCenter};
+            const Qt::Alignment align = UIThemeManager::instance()->isModernThemeActive()
+                ? Qt::AlignLeading
+                : Qt::AlignRight;
+            return QVariant {align | Qt::AlignVCenter};
         }
 
         return {};

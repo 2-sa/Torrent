@@ -105,15 +105,22 @@ namespace
             palette.setColor(QPalette::Active, QPalette::WindowText, index.data(BaseLogModel::TimeForegroundRole).value<QColor>());
             style->drawItemText(painter, textRect, option.displayAlignment, palette, isEnabled, time, textRole);
 
+            const bool isRtl = (option.direction == Qt::RightToLeft);
             const QFontMetrics fontMetrics = painter->fontMetrics(); // option.fontMetrics adds extra padding to QFontMetrics::width
             const int separatorCoordinateX = horizontalAdvance(fontMetrics, time);
-            style->drawItemText(painter, textRect.adjusted(separatorCoordinateX, 0, 0, 0), option.displayAlignment, option.palette
+            const QRect separatorRect = isRtl
+                ? textRect.adjusted(0, 0, -separatorCoordinateX, 0)
+                : textRect.adjusted(separatorCoordinateX, 0, 0, 0);
+            style->drawItemText(painter, separatorRect, option.displayAlignment, option.palette
                                 , isEnabled, SEPARATOR, textRole);
 
             const int messageCoordinateX = separatorCoordinateX + horizontalAdvance(fontMetrics, SEPARATOR);
             const QString message = index.data(BaseLogModel::MessageRole).toString();
             palette.setColor(QPalette::Active, QPalette::WindowText, index.data(BaseLogModel::MessageForegroundRole).value<QColor>());
-            style->drawItemText(painter, textRect.adjusted(messageCoordinateX, 0, 0, 0), option.displayAlignment, palette
+            const QRect messageRect = isRtl
+                ? textRect.adjusted(0, 0, -messageCoordinateX, 0)
+                : textRect.adjusted(messageCoordinateX, 0, 0, 0);
+            style->drawItemText(painter, messageRect, option.displayAlignment, palette
                                 , isEnabled, message, textRole);
 
             painter->restore();

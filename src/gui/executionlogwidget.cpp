@@ -68,10 +68,20 @@ ExecutionLogWidget::ExecutionLogWidget(const Log::MsgTypes types, QWidget *paren
     m_ui->tabGeneral->layout()->addWidget(messageView);
     m_ui->tabBan->layout()->addWidget(peerView);
 
+    const bool modernTheme = UIThemeManager::instance()->isModernThemeActive();
+    if (modernTheme)
+    {
+        m_ui->tabConsole->setTabPosition(QTabWidget::North);
+        messageView->setFrameShape(QFrame::NoFrame);
+        peerView->setFrameShape(QFrame::NoFrame);
+    }
+    else
+    {
 #ifndef Q_OS_MACOS
-    m_ui->tabConsole->setTabIcon(0, UIThemeManager::instance()->getIcon(u"help-contents"_s, u"view-calendar-journal"_s));
-    m_ui->tabConsole->setTabIcon(1, UIThemeManager::instance()->getIcon(u"ip-blocked"_s, u"view-filter"_s));
+        m_ui->tabConsole->setTabIcon(0, UIThemeManager::instance()->getIcon(u"help-contents"_s, u"view-calendar-journal"_s));
+        m_ui->tabConsole->setTabIcon(1, UIThemeManager::instance()->getIcon(u"ip-blocked"_s, u"view-filter"_s));
 #endif
+    }
 }
 
 ExecutionLogWidget::~ExecutionLogWidget()

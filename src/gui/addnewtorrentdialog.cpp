@@ -69,6 +69,7 @@
 #include "filterpatternformatmenu.h"
 #include "lineedit.h"
 #include "torrenttagsdialog.h"
+#include "uithememanager.h"
 #include "utils.h"
 
 #include "ui_addnewtorrentdialog.h"
@@ -208,7 +209,19 @@ AddNewTorrentDialog::AddNewTorrentDialog(const BitTorrent::TorrentDescriptor &to
 
     // Torrent content filtering
     m_filterLine->setPlaceholderText(tr("Filter files..."));
-    m_filterLine->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    if (UIThemeManager::instance()->isModernThemeActive())
+    {
+        m_filterLine->setFixedWidth(190);
+        m_filterLine->setFixedHeight(28);
+        m_filterLine->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        m_ui->buttonSelectAll->setFixedHeight(28);
+        m_ui->buttonSelectNone->setFixedHeight(28);
+        m_ui->contentTreeView->setFrameShape(QFrame::NoFrame);
+    }
+    else
+    {
+        m_filterLine->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    }
     m_filterLine->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(m_filterLine, &QWidget::customContextMenuRequested, this, &AddNewTorrentDialog::showContentFilterContextMenu);
     m_ui->contentFilterLayout->insertWidget(3, m_filterLine);

@@ -42,6 +42,8 @@
 #include <QStyle>
 #include <QToolButton>
 
+#include "gui/moderntheme.h"
+#include "gui/uithememanager.h"
 #include "fspathedit_p.h"
 
 namespace
@@ -102,6 +104,20 @@ FileSystemPathEdit::FileSystemPathEditPrivate::FileSystemPathEditPrivate(
     m_browseAction->setIconText(browseButtonBriefText.tr());
     m_browseAction->setShortcut(Qt::CTRL | Qt::Key_B);
     m_browseAction->setToolTip(browseButtonFullText.tr().remove(u'&'));
+
+    if (const auto *themeMgr = UIThemeManager::instance(); themeMgr && themeMgr->isModernThemeActive())
+    {
+        const auto refreshFolderIcon = [this]()
+        {
+            const auto *mgr = UIThemeManager::instance();
+            const ModernTheme::SurfaceTokens surfaces = ModernTheme::surfaceTokens(mgr->isModernDarkMode());
+            m_browseAction->setIcon(ModernTheme::tintedIcon(u"folder"_s, surfaces.textSecondary, 15));
+        };
+        refreshFolderIcon();
+        m_browseBtn->setFixedSize(28, 28);
+        m_browseBtn->setIconSize(QSize(15, 15));
+        QObject::connect(themeMgr, &UIThemeManager::themeChanged, q, refreshFolderIcon);
+    }
 
     m_browseBtn->setDefaultAction(m_browseAction);
     m_browseBtn->setAccessibleName(browseButtonFullText.tr().remove(u'&'));

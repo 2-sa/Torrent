@@ -39,6 +39,8 @@
 #include "base/global.h"
 #include "base/unicodestrings.h"
 #include "base/utils/misc.h"
+#include "gui/moderntheme.h"
+#include "gui/uithememanager.h"
 
 namespace
 {
@@ -162,35 +164,69 @@ const SpeedPlotView::DataCircularBuffer &SpeedPlotView::Averager::data() const
 SpeedPlotView::SpeedPlotView(QWidget *parent)
     : QGraphicsView {parent}
 {
-    QPen greenPen;
-    greenPen.setWidthF(1.5);
-    greenPen.setColor(QColor(134, 196, 63));
-    QPen bluePen;
-    bluePen.setWidthF(1.5);
-    bluePen.setColor(QColor(50, 153, 255));
+    m_properties[UP] = GraphProperties(tr("Total Upload"), QPen());
+    m_properties[DOWN] = GraphProperties(tr("Total Download"), QPen());
+    m_properties[PAYLOAD_UP] = GraphProperties(tr("Payload Upload"), QPen());
+    m_properties[PAYLOAD_DOWN] = GraphProperties(tr("Payload Download"), QPen());
+    m_properties[OVERHEAD_UP] = GraphProperties(tr("Overhead Upload"), QPen());
+    m_properties[OVERHEAD_DOWN] = GraphProperties(tr("Overhead Download"), QPen());
+    m_properties[DHT_UP] = GraphProperties(tr("DHT Upload"), QPen());
+    m_properties[DHT_DOWN] = GraphProperties(tr("DHT Download"), QPen());
+    m_properties[TRACKER_UP] = GraphProperties(tr("Tracker Upload"), QPen());
+    m_properties[TRACKER_DOWN] = GraphProperties(tr("Tracker Download"), QPen());
 
-    m_properties[UP] = GraphProperties(tr("Total Upload"), bluePen);
-    m_properties[DOWN] = GraphProperties(tr("Total Download"), greenPen);
+    applyThemeColors();
+    connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, &SpeedPlotView::applyThemeColors);
+}
 
-    bluePen.setStyle(Qt::DashLine);
-    greenPen.setStyle(Qt::DashLine);
-    m_properties[PAYLOAD_UP] = GraphProperties(tr("Payload Upload"), bluePen);
-    m_properties[PAYLOAD_DOWN] = GraphProperties(tr("Payload Download"), greenPen);
+void SpeedPlotView::applyThemeColors()
+{
+    const auto *themeMgr = UIThemeManager::instance();
+    const bool modernTheme = themeMgr && themeMgr->isModernThemeActive();
 
-    bluePen.setStyle(Qt::DashDotLine);
-    greenPen.setStyle(Qt::DashDotLine);
-    m_properties[OVERHEAD_UP] = GraphProperties(tr("Overhead Upload"), bluePen);
-    m_properties[OVERHEAD_DOWN] = GraphProperties(tr("Overhead Download"), greenPen);
+    QPen upPen;
+    QPen downPen;
+    upPen.setWidthF(1.5);
+    downPen.setWidthF(1.5);
 
-    bluePen.setStyle(Qt::DashDotDotLine);
-    greenPen.setStyle(Qt::DashDotDotLine);
-    m_properties[DHT_UP] = GraphProperties(tr("DHT Upload"), bluePen);
-    m_properties[DHT_DOWN] = GraphProperties(tr("DHT Download"), greenPen);
+    if (modernTheme)
+    {
+        setFrameShape(QFrame::NoFrame);
+        const ModernTheme::AccentSpec accent = ModernTheme::accentById(themeMgr->modernAccentId());
+        const ModernTheme::SurfaceTokens surfaces = ModernTheme::surfaceTokens(themeMgr->isModernDarkMode());
+        downPen.setColor(accent.base);
+        upPen.setColor(surfaces.ok);
+    }
+    else
+    {
+        downPen.setColor(QColor(134, 196, 63));
+        upPen.setColor(QColor(50, 153, 255));
+    }
 
-    bluePen.setStyle(Qt::DotLine);
-    greenPen.setStyle(Qt::DotLine);
-    m_properties[TRACKER_UP] = GraphProperties(tr("Tracker Upload"), bluePen);
-    m_properties[TRACKER_DOWN] = GraphProperties(tr("Tracker Download"), greenPen);
+    m_properties[UP].pen = upPen;
+    m_properties[DOWN].pen = downPen;
+
+    upPen.setStyle(Qt::DashLine);
+    downPen.setStyle(Qt::DashLine);
+    m_properties[PAYLOAD_UP].pen = upPen;
+    m_properties[PAYLOAD_DOWN].pen = downPen;
+
+    upPen.setStyle(Qt::DashDotLine);
+    downPen.setStyle(Qt::DashDotLine);
+    m_properties[OVERHEAD_UP].pen = upPen;
+    m_properties[OVERHEAD_DOWN].pen = downPen;
+
+    upPen.setStyle(Qt::DashDotDotLine);
+    downPen.setStyle(Qt::DashDotDotLine);
+    m_properties[DHT_UP].pen = upPen;
+    m_properties[DHT_DOWN].pen = downPen;
+
+    upPen.setStyle(Qt::DotLine);
+    downPen.setStyle(Qt::DotLine);
+    m_properties[TRACKER_UP].pen = upPen;
+    m_properties[TRACKER_DOWN].pen = downPen;
+
+    viewport()->update();
 }
 
 void SpeedPlotView::setGraphEnable(GraphID id, bool enable)
@@ -283,7 +319,16 @@ void SpeedPlotView::paintEvent(QPaintEvent *)
 {
     QPainter painter(viewport());
 
+    const auto *themeMgr = UIThemeManager::instance();
+    const bool modernTheme = themeMgr && themeMgr->isModernThemeActive();
+    const ModernTheme::SurfaceTokens surfaces = modernTheme
+        ? ModernTheme::surfaceTokens(themeMgr->isModernDarkMode())
+        : ModernTheme::SurfaceTokens {};
+
     QRect fullRect = viewport()->rect();
+    if (modernTheme)
+        painter.fillRect(fullRect, surfaces.plane2);
+
     QRect rect = viewport()->rect();
     QFontMetrics fontMetrics = painter.fontMetrics();
 
@@ -308,6 +353,9 @@ void SpeedPlotView::paintEvent(QPaintEvent *)
             yAxisWidth = fontMetrics.horizontalAdvance(label);
     }
 
+    if (modernTheme)
+        painter.setPen(surfaces.textMeta);
+
     int i = 0;
     for (const QString &label : speedLabels)
     {
@@ -320,9 +368,17 @@ void SpeedPlotView::paintEvent(QPaintEvent *)
     rect.adjust(yAxisWidth + 4, 0, 0, 0);
 
     QPen gridPen;
-    gridPen.setStyle(Qt::DashLine);
     gridPen.setWidthF(1);
-    gridPen.setColor(QColor(128, 128, 128, 128));
+    if (modernTheme)
+    {
+        gridPen.setStyle(Qt::SolidLine);
+        gridPen.setColor(surfaces.border);
+    }
+    else
+    {
+        gridPen.setStyle(Qt::DashLine);
+        gridPen.setColor(QColor(128, 128, 128, 128));
+    }
     painter.setPen(gridPen);
 
     painter.drawLine(fullRect.left(), rect.top(), rect.right(), rect.top());
@@ -372,8 +428,15 @@ void SpeedPlotView::paintEvent(QPaintEvent *)
                 break;
         }
 
-        painter.setPen(m_properties[static_cast<GraphID>(id)].pen);
+        const QPen &pen = m_properties[static_cast<GraphID>(id)].pen;
+        painter.setPen(pen);
         painter.drawPolyline(points.data(), points.size());
+        if (modernTheme && ((points.size() == 1) || (points.size() <= 24)))
+        {
+            const QColor markColor = pen.color();
+            for (const QPoint &pt : asConst(points))
+                painter.fillRect(QRect(pt.x() - 2, pt.y() - 2, 4, 4), markColor);
+        }
     }
     painter.setClipping(false);
 
@@ -393,8 +456,8 @@ void SpeedPlotView::paintEvent(QPaintEvent *)
     }
 
     QRectF legendBackgroundRect(QPoint(legendTopLeft.x() - 4, legendTopLeft.y() - 4), QSizeF(legendWidth + 8, legendHeight + 8));
-    QColor legendBackgroundColor = QWidget::palette().color(QWidget::backgroundRole());
-    legendBackgroundColor.setAlpha(128);  // 50% transparent
+    QColor legendBackgroundColor = modernTheme ? surfaces.plane2 : QWidget::palette().color(QWidget::backgroundRole());
+    legendBackgroundColor.setAlpha(modernTheme ? 200 : 128);  // semi-transparent
     painter.fillRect(legendBackgroundRect, legendBackgroundColor);
 
     i = 0;

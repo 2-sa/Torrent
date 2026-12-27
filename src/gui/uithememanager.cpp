@@ -173,6 +173,12 @@ void UIThemeManager::setColorScheme(const ColorScheme value)
 
 void UIThemeManager::applyColorScheme() const
 {
+    if (isModernThemeActive())
+    {
+        qApp->styleHints()->setColorScheme(isModernDarkMode() ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
+        return;
+    }
+
     switch (colorScheme())
     {
     case ColorScheme::System:
@@ -335,7 +341,8 @@ QIcon UIThemeManager::getIcon(const QString &iconId, [[maybe_unused]] const QStr
 
 QIcon UIThemeManager::getIcon(const QString &iconId, const QString &fallback) const
 {
-    const auto colorMode = isDarkTheme() ? ColorMode::Dark : ColorMode::Light;
+    const bool dark = isModernThemeActive() ? isModernDarkMode() : isDarkTheme();
+    const auto colorMode = dark ? ColorMode::Dark : ColorMode::Light;
     return getIcon(iconId, fallback, colorMode);
 }
 
@@ -398,6 +405,34 @@ QPixmap UIThemeManager::getScaledPixmap(const QString &iconId, const int height)
 
 QColor UIThemeManager::getColor(const QString &id) const
 {
+    if (isModernThemeActive())
+    {
+        const bool dark = isModernDarkMode();
+        const ModernTheme::SurfaceTokens s = ModernTheme::surfaceTokens(dark);
+        const ModernTheme::AccentSpec accent = ModernTheme::accentById(modernAccentId());
+
+        if (id == u"Log.TimeStamp"_s)
+            return s.textMeta;
+        if (id == u"Log.Normal"_s)
+            return s.textPrimary;
+        if (id == u"Log.Info"_s)
+            return dark ? QColor(0x7A, 0xA2, 0xF7) : QColor(0x25, 0x63, 0xEB);
+        if (id == u"Log.Warning"_s)
+            return s.warn;
+        if ((id == u"Log.Critical"_s) || (id == u"Log.BannedPeer"_s))
+            return s.danger;
+        if (id == u"PiecesBar.MissingPiece"_s)
+            return s.track;
+        if (id == u"PiecesBar.Border"_s)
+            return s.borderStrong;
+        if (id == u"PiecesBar.Piece"_s)
+            return accent.base;
+        if (id == u"PiecesBar.PartialPiece"_s)
+            return s.ok;
+
+        return m_themeSource->getColor(id, (dark ? ColorMode::Dark : ColorMode::Light));
+    }
+
     const QColor color = m_themeSource->getColor(id, (isDarkTheme() ? ColorMode::Dark : ColorMode::Light));
     return color;
 }

@@ -29,18 +29,13 @@
 
 #include "programupdater.h"
 
-#include <algorithm>
-
-#include <libtorrent/version.hpp>
-
-#include <QtCore/qconfig.h>
 #include <QtSystemDetection>
-#include <QDebug>
 #include <QDesktopServices>
+#include <QJsonArray>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QJsonValue>
 #include <QRegularExpression>
-#include <QXmlStreamReader>
 
 #include "base/global.h"
 #include "base/logger.h"
@@ -50,112 +45,217 @@
 
 namespace
 {
-    bool isVersionMoreRecent(const ProgramUpdater::Version &remoteVersion)
-    {
-        if (!remoteVersion.isValid())
-            return false;
+    const QString GITHUB_RELEASES_API_URL = u"https://api.github.com/repos/2-sa/Torrent/releases?per_page=10"_s;
+    const QString GITHUB_RELEASES_PAGE_URL = u"https://github.com/2-sa/Torrent/releases"_s;
 
-        const ProgramUpdater::Version currentVersion {QBT_VERSION_MAJOR, QBT_VERSION_MINOR, QBT_VERSION_BUGFIX, QBT_VERSION_BUILD};
-        if (remoteVersion == currentVersion)
-        {
-            const bool isDevVersion = QStringLiteral(QBT_VERSION_STATUS).contains(
-                QRegularExpression(u"(alpha|beta|rc)"_s));
-            if (isDevVersion)
-                return true;
-        }
-        return (remoteVersion > currentVersion);
+    ProgramUpdater::TargetPlatform currentPlatform()
+    {
+#if defined(Q_OS_WIN)
+        return ProgramUpdater::TargetPlatform::Windows;
+#elif defined(Q_OS_MACOS)
+        return ProgramUpdater::TargetPlatform::MacOS;
+#else
+        return ProgramUpdater::TargetPlatform::Other;
+#endif
     }
+
+    ProgramUpdater::ReleaseVersion currentBuildVersion()
+    {
+#ifdef QBT_FORK_RELEASE_TAG
+        const ProgramUpdater::ReleaseVersion forkParsed = ProgramUpdater::parseReleaseTag(QStringLiteral(QBT_FORK_RELEASE_TAG));
+        if (forkParsed.isValid())
+            return forkParsed;
+#endif
+        const ProgramUpdater::ReleaseVersion parsed = ProgramUpdater::parseReleaseTag(QStringLiteral(QBT_VERSION));
+        if (parsed.isValid())
+            return parsed;
+
+        return {ProgramUpdater::Version {QBT_VERSION_MAJOR, QBT_VERSION_MINOR, QBT_VERSION_BUGFIX, QBT_VERSION_BUILD}, ProgramUpdater::ReleaseStage::Stable, 0};
+    }
+
+    QUrl selectPlatformAssetUrl(const QJsonArray &assets, const ProgramUpdater::TargetPlatform platform)
+    {
+        if (platform == ProgramUpdater::TargetPlatform::Other)
+            return {};
+
+        const QString requiredSuffix = (platform == ProgramUpdater::TargetPlatform::Windows) ? u".exe"_s : u".dmg"_s;
+        QUrl fallbackUrl;
+
+        for (const QJsonValue &assetVal : assets)
+        {
+            const QJsonObject asset = assetVal.toObject();
+            const QString name = asset.value(u"name"_s).toString();
+            const QUrl url {asset.value(u"browser_download_url"_s).toString()};
+            if (!url.isValid() || !name.endsWith(requiredSuffix, Qt::CaseInsensitive))
+                continue;
+
+            if (platform == ProgramUpdater::TargetPlatform::Windows)
+            {
+                if (name.contains(u"x64"_s, Qt::CaseInsensitive) && name.contains(u"setup"_s, Qt::CaseInsensitive))
+                    return url;
+            }
+
+            if (!fallbackUrl.isValid())
+                fallbackUrl = url;
+        }
+
+        return fallbackUrl;
+    }
+}
+
+ProgramUpdater::ReleaseVersion ProgramUpdater::parseReleaseTag(const QString &tag)
+{
+    static const QRegularExpression tagRegex {
+        u"^v?(\\d+\\.\\d+\\.\\d+(?:\\.\\d+)?)(?:[-._]?(.*))?$"_s,
+        QRegularExpression::CaseInsensitiveOption
+    };
+
+    const QRegularExpressionMatch match = tagRegex.match(tag.trimmed());
+    if (!match.hasMatch())
+        return {};
+
+    const Version numeric {match.captured(1)};
+    if (!numeric.isValid())
+        return {};
+
+    const QString suffix = match.captured(2).trimmed();
+    if (suffix.isEmpty())
+        return {numeric, ReleaseStage::Stable, 0};
+
+    static const QRegularExpression stageRegex {
+        u"(alpha|beta|preview|rc)[^\\d]*(\\d*)"_s,
+        QRegularExpression::CaseInsensitiveOption
+    };
+    const QRegularExpressionMatch stageMatch = stageRegex.match(suffix);
+    if (!stageMatch.hasMatch())
+        return {numeric, ReleaseStage::Stable, 0};
+
+    const QString stageName = stageMatch.captured(1).toLower();
+    ReleaseStage stage = ReleaseStage::Preview;
+    if (stageName == u"alpha"_s)
+        stage = ReleaseStage::Alpha;
+    else if (stageName == u"beta"_s)
+        stage = ReleaseStage::Beta;
+    else if (stageName == u"preview"_s)
+        stage = ReleaseStage::Preview;
+    else if (stageName == u"rc"_s)
+        stage = ReleaseStage::RC;
+
+    bool ok = false;
+    const int stageNum = stageMatch.captured(2).toInt(&ok);
+    return {numeric, stage, ok ? stageNum : 0};
+}
+
+bool ProgramUpdater::isReleaseMoreRecent(const ReleaseVersion &remote, const ReleaseVersion &current)
+{
+    if (!remote.isValid())
+        return false;
+    if (!current.isValid())
+        return true;
+
+    if (remote.numeric != current.numeric)
+        return (remote.numeric > current.numeric);
+
+    if (remote.stage != current.stage)
+        return (static_cast<int>(remote.stage) > static_cast<int>(current.stage));
+
+    return (remote.stageNumber > current.stageNumber);
+}
+
+ProgramUpdater::ReleaseInfo ProgramUpdater::parseGitHubReleases(const QByteArray &jsonData, const ReleaseVersion &currentVersion, const TargetPlatform platform)
+{
+    const QJsonDocument doc = QJsonDocument::fromJson(jsonData);
+    QJsonArray releases;
+    if (doc.isArray())
+        releases = doc.array();
+    else if (doc.isObject() && doc.object().contains(u"tag_name"_s))
+        releases.append(doc.object());
+    else
+        return {};
+
+    ReleaseInfo bestRelease;
+    for (const QJsonValue &entry : releases)
+    {
+        if (!entry.isObject())
+            continue;
+
+        const QJsonObject obj = entry.toObject();
+        if (obj.value(u"draft"_s).toBool(false))
+            continue;
+
+        const QString tagName = obj.value(u"tag_name"_s).toString().trimmed();
+        const ReleaseVersion remoteVersion = parseReleaseTag(tagName);
+        if (!isReleaseMoreRecent(remoteVersion, currentVersion))
+            continue;
+
+        if (bestRelease.isValid() && !isReleaseMoreRecent(remoteVersion, bestRelease.version))
+            continue;
+
+        const QUrl htmlUrl {obj.value(u"html_url"_s).toString().trimmed()};
+        const QUrl changelogUrl = htmlUrl.isValid() ? htmlUrl : QUrl(GITHUB_RELEASES_PAGE_URL);
+        const QUrl assetUrl = selectPlatformAssetUrl(obj.value(u"assets"_s).toArray(), platform);
+        const QUrl downloadUrl = assetUrl.isValid() ? assetUrl : changelogUrl;
+
+        bestRelease = {remoteVersion, tagName, downloadUrl, changelogUrl};
+    }
+
+    return bestRelease;
 }
 
 void ProgramUpdater::checkForUpdates()
 {
-    // Don't change this User-Agent. In case our updater goes haywire,
-    // the filehost can identify it and contact us.
-    const auto USER_AGENT = QStringLiteral("qBittorrent/" QBT_VERSION_2 " ProgramUpdater (www.qbittorrent.org)");
-    const auto QBT_MAIN_URL = u"https://www.qbittorrent.org/versions.json"_s;
-    const auto QBT_BACKUP_URL = u"https://qbittorrent.github.io/qBittorrent-website/versions.json"_s;
+    m_latestRelease = {};
 
-    Net::DownloadManager *netManager = Net::DownloadManager::instance();
+    const auto userAgent = QStringLiteral("qBittorrent/" QBT_VERSION_2 " ProgramUpdater (https://github.com/2-sa/Torrent)");
     const bool useProxy = Preferences::instance()->useProxyForGeneralPurposes();
 
-    m_pendingRequestCount = 2;
-    // don't use the custom user agent for the following requests, disguise as a normal browser instead
-    netManager->download(Net::DownloadRequest(QBT_MAIN_URL), useProxy, this, [this](const Net::DownloadResult &result)
-    {
-        fallbackDownloadFinished(result, m_qbtMainVersion);
-    });
-    netManager->download(Net::DownloadRequest(QBT_BACKUP_URL), useProxy, this, [this](const Net::DownloadResult &result)
-    {
-        fallbackDownloadFinished(result, m_qbtBackupVersion);
-    });
+    Net::DownloadManager::instance()->download(
+        Net::DownloadRequest(GITHUB_RELEASES_API_URL).userAgent(userAgent),
+        useProxy,
+        this,
+        &ProgramUpdater::downloadFinished);
 }
 
 ProgramUpdater::Version ProgramUpdater::getNewVersion() const
 {
-    switch (getLatestRemoteSource())
-    {
-    case RemoteSource::QbtMain:
-        return m_qbtMainVersion;
-    case RemoteSource::QbtBackup:
-        return m_qbtBackupVersion;
-    }
-    Q_UNREACHABLE();
+    return m_latestRelease.version.numeric;
 }
 
-void ProgramUpdater::fallbackDownloadFinished(const Net::DownloadResult &result, Version &version)
+QString ProgramUpdater::getNewVersionString() const
 {
-    version = {};
+    return m_latestRelease.tagName;
+}
 
-    if (result.status != Net::DownloadStatus::Success)
-    {
-        LogMsg(tr("Failed to download the program update info. URL: \"%1\". Error: \"%2\"").arg(result.url, result.errorString) , Log::WARNING);
-        handleFinishedRequest();
-        return;
-    }
+QUrl ProgramUpdater::getDownloadUrl() const
+{
+    return m_latestRelease.downloadUrl.isValid()
+        ? m_latestRelease.downloadUrl
+        : QUrl(GITHUB_RELEASES_PAGE_URL);
+}
 
-    const auto json = QJsonDocument::fromJson(result.data);
-
-#if defined(Q_OS_MACOS)
-    const QString platformKey = u"macos"_s;
-#elif defined(Q_OS_WIN)
-    const QString platformKey = u"win"_s;
-#endif
-
-    if (const QJsonValue verJSON = json[platformKey][u"version"_s]; verJSON.isString())
-    {
-        const Version tmpVer {verJSON.toString()};
-        if (isVersionMoreRecent(tmpVer))
-            version = tmpVer;
-    }
-
-    handleFinishedRequest();
+QUrl ProgramUpdater::getChangelogUrl() const
+{
+    return m_latestRelease.changelogUrl.isValid()
+        ? m_latestRelease.changelogUrl
+        : QUrl(GITHUB_RELEASES_PAGE_URL);
 }
 
 bool ProgramUpdater::updateProgram() const
 {
-    switch (getLatestRemoteSource())
+    return QDesktopServices::openUrl(getDownloadUrl());
+}
+
+void ProgramUpdater::downloadFinished(const Net::DownloadResult &result)
+{
+    m_latestRelease = {};
+
+    if (result.status != Net::DownloadStatus::Success)
     {
-    case RemoteSource::QbtMain:
-        return QDesktopServices::openUrl(u"https://www.qbittorrent.org/download"_s);
-    case RemoteSource::QbtBackup:
-        return QDesktopServices::openUrl(u"https://qbittorrent.github.io/qBittorrent-website/download"_s);
-    }
-    Q_UNREACHABLE();
-}
-
-void ProgramUpdater::handleFinishedRequest()
-{
-    --m_pendingRequestCount;
-    if (m_pendingRequestCount == 0)
+        LogMsg(tr("Failed to download the program update info. URL: \"%1\". Error: \"%2\"").arg(result.url, result.errorString), Log::WARNING);
         emit updateCheckFinished();
-}
+        return;
+    }
 
-ProgramUpdater::RemoteSource ProgramUpdater::getLatestRemoteSource() const
-{
-    const Version max = std::max({m_qbtMainVersion, m_qbtBackupVersion});
-    if (max == m_qbtMainVersion)
-        return RemoteSource::QbtMain;
-    if (max == m_qbtBackupVersion)
-        return RemoteSource::QbtBackup;
-    Q_UNREACHABLE();
+    m_latestRelease = parseGitHubReleases(result.data, currentBuildVersion(), currentPlatform());
+    emit updateCheckFinished();
 }

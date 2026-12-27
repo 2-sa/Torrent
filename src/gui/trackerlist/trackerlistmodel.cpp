@@ -55,6 +55,7 @@
 #include "base/global.h"
 #include "base/utils/hashvalue.h"
 #include "base/utils/misc.h"
+#include "gui/uithememanager.h"
 
 using namespace std::chrono_literals;
 using namespace boost::multi_index;
@@ -522,6 +523,9 @@ QVariant TrackerListModel::headerData(const int section, const Qt::Orientation o
         }
 
     case Qt::TextAlignmentRole:
+        if (const auto *themeMgr = UIThemeManager::instance(); themeMgr && themeMgr->isModernThemeActive())
+            return QVariant {Qt::AlignLeading | Qt::AlignVCenter};
+
         switch (section)
         {
         case COL_TIER:

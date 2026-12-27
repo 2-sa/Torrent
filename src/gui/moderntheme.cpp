@@ -176,8 +176,10 @@ namespace ModernTheme
         pal.setColor(QPalette::HighlightedText, accent.foreground);
         pal.setColor(QPalette::Link, accent.base);
         pal.setColor(QPalette::LinkVisited, accent.hover);
-        pal.setColor(QPalette::Mid, s.plane3);
-        pal.setColor(QPalette::Dark, s.plane0);
+        pal.setColor(QPalette::Light, dark ? QColor(0x4E, 0x52, 0x63) : QColor(0xFF, 0xFF, 0xFF));
+        pal.setColor(QPalette::Midlight, s.plane3Hover);
+        pal.setColor(QPalette::Mid, dark ? QColor(0x3D, 0x41, 0x50) : QColor(0xCB, 0xD5, 0xE1));
+        pal.setColor(QPalette::Dark, dark ? s.plane0 : QColor(0x94, 0xA3, 0xB8));
         pal.setColor(QPalette::Shadow, s.plane0);
 
         pal.setColor(QPalette::Disabled, QPalette::WindowText, s.textDim);
@@ -257,7 +259,7 @@ QMenu {
     padding: 5px;
 }
 QMenu::item {
-    padding: 6px 24px 6px 12px;
+    padding: 6px 20px;
     border-radius: 5px;
     color: @TEXT1@;
 }
@@ -283,9 +285,29 @@ QToolTip {
     font-size: 12px;
 }
 
+QToolButton {
+    background-color: @PLANE3@;
+    color: @TEXT1@;
+    border: 1px solid @BORDER@;
+    border-radius: 6px;
+    padding: 4px;
+}
+QToolButton:hover {
+    background-color: @PLANE3_HOVER@;
+    border-color: @BORDER_STRONG@;
+}
+QToolButton:disabled {
+    background-color: @PLANE1@;
+    color: @TEXT_DIM@;
+}
+
 /* Navigation Rail (Plane 0) */
 QFrame#modernNavRail {
     background-color: @PLANE0@;
+    border: none;
+}
+QFrame#modernRailDivider {
+    background-color: @BORDER@;
     border: none;
 }
 QToolButton[modernRailButton="true"] {
@@ -304,6 +326,16 @@ QToolButton[modernRailButton="true"]:checked {
     border: none;
     color: @TEXT1@;
 }
+QToolButton#modernRailAddBtn {
+    background-color: @ACCENT@;
+    color: @ACCENT_FG@;
+    border: none;
+    border-radius: 8px;
+    padding: 6px;
+}
+QToolButton#modernRailAddBtn:hover {
+    background-color: @ACCENT_HOVER@;
+}
 
 /* Inner Shell & Top Header Bar (Plane 2) */
 QFrame#modernInnerFrame {
@@ -318,20 +350,6 @@ QLabel#modernHeaderTitle {
     color: @TEXT1@;
     font-size: 14px;
     font-weight: 600;
-}
-QPushButton#modernAddBtn {
-    background-color: @ACCENT@;
-    color: @ACCENT_FG@;
-    border: none;
-    border-radius: 6px;
-    padding: 0px 12px;
-    min-height: 28px;
-    max-height: 28px;
-    font-size: 12px;
-    font-weight: 500;
-}
-QPushButton#modernAddBtn:hover {
-    background-color: @ACCENT_HOVER@;
 }
 
 /* Main Tab Stack (borderless inside modern shell) */
@@ -416,7 +434,7 @@ QListView#tabSelection::item:selected {
 }
 
 /* Transfer List & Data Tables (Plane 2) */
-QTreeView, QTableView {
+QTreeView, QTableView, ArticleListWidget, HtmlBrowser {
     background-color: @PLANE2@;
     alternate-background-color: @PLANE2@;
     color: @TEXT1@;
@@ -424,6 +442,11 @@ QTreeView, QTableView {
     outline: none;
     selection-background-color: @SEL@;
     selection-color: @TEXT1@;
+}
+QLabel#modernSectionHeading {
+    color: @TEXT_META@;
+    font-size: 12px;
+    font-weight: 500;
 }
 QTreeView::item, QTableView::item {
     padding: 2px 4px;
@@ -522,6 +545,9 @@ QFrame#modernHeaderBar QComboBox {
     min-height: 26px;
     max-height: 26px;
 }
+QComboBox {
+    combobox-popup: 0;
+}
 QComboBox::drop-down {
     width: 22px;
     border: none;
@@ -541,6 +567,39 @@ QComboBox QAbstractItemView {
     selection-background-color: @PLANE3@;
     selection-color: @TEXT1@;
     outline: none;
+}
+QComboBox QAbstractItemView::item {
+    padding: 5px 10px;
+    border-radius: 4px;
+}
+
+QSpinBox::up-button, QDoubleSpinBox::up-button {
+    subcontrol-origin: border;
+    subcontrol-position: top right;
+    width: 18px;
+    border: none;
+    background: transparent;
+}
+QSpinBox::down-button, QDoubleSpinBox::down-button {
+    subcontrol-origin: border;
+    subcontrol-position: bottom right;
+    width: 18px;
+    border: none;
+    background: transparent;
+}
+QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover,
+QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover {
+    background-color: @PLANE3@;
+}
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {
+    image: url(:/icons/modern/chevron-up.svg);
+    width: 12px;
+    height: 12px;
+}
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {
+    image: url(:/icons/modern/chevron-down.svg);
+    width: 12px;
+    height: 12px;
 }
 
 QPushButton {
@@ -569,10 +628,106 @@ QPushButton:disabled {
     border-color: @BORDER@;
 }
 
-/* Checkboxes & Radio Buttons — keep Qt Fusion native checkmarks */
+/* Checkboxes & Radio Buttons */
 QCheckBox, QRadioButton {
     spacing: 7px;
     color: @TEXT1@;
+}
+QCheckBox::indicator,
+QGroupBox::indicator,
+QTreeView::indicator,
+QListView::indicator {
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+    border: 1px solid @CHECK_BORDER@;
+    background-color: @PLANE0@;
+}
+QCheckBox::indicator:hover,
+QGroupBox::indicator:hover,
+QTreeView::indicator:hover,
+QListView::indicator:hover {
+    border-color: @ACCENT@;
+}
+QCheckBox::indicator:checked,
+QGroupBox::indicator:checked,
+QTreeView::indicator:checked,
+QListView::indicator:checked {
+    background-color: @ACCENT@;
+    border-color: @ACCENT@;
+    image: url(:/icons/modern/check.svg);
+}
+QCheckBox::indicator:indeterminate,
+QTreeView::indicator:indeterminate,
+QListView::indicator:indeterminate {
+    background-color: @ACCENT@;
+    border-color: @ACCENT@;
+    image: url(:/icons/modern/minus.svg);
+}
+QCheckBox::indicator:disabled,
+QGroupBox::indicator:disabled,
+QTreeView::indicator:disabled,
+QListView::indicator:disabled {
+    background-color: @PLANE1@;
+    border-color: @BORDER@;
+}
+QRadioButton::indicator {
+    width: 15px;
+    height: 15px;
+    border-radius: 8px;
+    border: 1px solid @CHECK_BORDER@;
+    background-color: @PLANE0@;
+}
+QRadioButton::indicator:hover {
+    border-color: @ACCENT@;
+}
+QRadioButton::indicator:checked {
+    width: 7px;
+    height: 7px;
+    border-radius: 8px;
+    background-color: @ACCENT_FG@;
+    border: 5px solid @ACCENT@;
+}
+QRadioButton::indicator:disabled {
+    background-color: @PLANE1@;
+    border-color: @BORDER@;
+}
+QRadioButton::indicator:checked:disabled {
+    background-color: @PLANE1@;
+    border: 5px solid @BORDER_STRONG@;
+}
+
+/* Sliders & Progress Bars */
+QSlider::groove:horizontal {
+    height: 4px;
+    border-radius: 2px;
+    background-color: @TRACK@;
+}
+QSlider::sub-page:horizontal {
+    height: 4px;
+    border-radius: 2px;
+    background-color: @ACCENT@;
+}
+QSlider::handle:horizontal {
+    width: 14px;
+    height: 14px;
+    margin: -5px 0;
+    border-radius: 7px;
+    background-color: @ACCENT_FG@;
+    border: 2px solid @ACCENT@;
+}
+QProgressBar {
+    background-color: @TRACK@;
+    color: @TEXT1@;
+    border: none;
+    border-radius: 3px;
+    height: 6px;
+    text-align: center;
+    font-size: 11px;
+}
+QProgressBar::chunk {
+    background-color: @ACCENT@;
+    border-radius: 3px;
 }
 
 QGroupBox {
@@ -586,8 +741,7 @@ QGroupBox {
 }
 QGroupBox::title {
     subcontrol-origin: margin;
-    subcontrol-position: top left;
-    left: 10px;
+    margin: 0 10px;
     padding: 0 6px;
     background-color: @PLANE1@;
     color: @TEXT_META@;
@@ -598,6 +752,11 @@ QTabWidget::pane {
     border: 1px solid @BORDER@;
     background-color: @PLANE2@;
     border-radius: 6px;
+}
+ExecutionLogWidget QTabWidget::pane {
+    border: none;
+    border-top: 1px solid @BORDER@;
+    border-radius: 0px;
 }
 QTabBar::tab {
     background: transparent;
@@ -737,8 +896,10 @@ QListWidget#commandPaletteList::item:selected {
         qss.replace(u"@PLANE3_HOVER@"_s, s.plane3Hover.name());
         qss.replace(u"@ROW_HOVER@"_s, s.rowHover.name());
         qss.replace(u"@SEL@"_s, s.selected.name());
+        qss.replace(u"@TRACK@"_s, s.track.name());
         qss.replace(u"@BORDER@"_s, rgbaString(s.border));
         qss.replace(u"@BORDER_STRONG@"_s, rgbaString(s.borderStrong));
+        qss.replace(u"@CHECK_BORDER@"_s, dark ? u"#525666"_s : u"#9CA3AF"_s);
         qss.replace(u"@TEXT1@"_s, s.textPrimary.name());
         qss.replace(u"@TEXT2@"_s, s.textSecondary.name());
         qss.replace(u"@TEXT_META@"_s, s.textMeta.name());

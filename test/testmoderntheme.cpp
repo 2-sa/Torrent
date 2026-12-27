@@ -81,6 +81,8 @@ private slots:
         QVERIFY(!qss.contains(u"@ACCENT"_s));
         QVERIFY(!qss.contains(u"@TEXT"_s));
         QVERIFY(!qss.contains(u"@ROW_PAD@"_s));
+        QVERIFY(!qss.contains(u"@CHECK_BORDER@"_s));
+        QVERIFY(!qss.contains(u"@TRACK@"_s));
     }
 
     void testAllNineMonochromeIconsLoad() const
@@ -103,6 +105,21 @@ private slots:
 
         const QIcon brand = ModernTheme::brandMarkIcon(ModernTheme::accentById(u"blurple"_s), true, 20);
         QVERIFY(!brand.isNull());
+    }
+
+    void testControlIconsLoad() const
+    {
+        const QStringList controlIconNames = {
+            u"chevron-up"_s, u"chevron-down"_s, u"check"_s, u"minus"_s, u"folder"_s
+        };
+
+        for (const QString &name : controlIconNames)
+        {
+            const QIcon icon = ModernTheme::tintedIcon(name, QColor(0xF4, 0xF4, 0xF5), 16, false);
+            QVERIFY2(!icon.isNull(), qPrintable(u"Control icon failed to load: "_s + name));
+            const QPixmap pm = icon.pixmap(16, 16);
+            QVERIFY2(!pm.isNull(), qPrintable(u"Control pixmap null for: "_s + name));
+        }
     }
 
     void testProgressBarPainterLtrAndRtl() const

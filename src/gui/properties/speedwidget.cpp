@@ -37,6 +37,7 @@
 #include "base/bittorrent/session.h"
 #include "base/bittorrent/sessionstatus.h"
 #include "base/preferences.h"
+#include "gui/uithememanager.h"
 #include "propertieswidget.h"
 #include "speedplotview.h"
 
@@ -48,7 +49,11 @@ ComboBoxMenuButton::ComboBoxMenuButton(QWidget *parent, QMenu *menu)
 
 void ComboBoxMenuButton::showPopup()
 {
-    const QPoint p = mapToGlobal(QPoint(0, height()));
+    m_menu->ensurePolished();
+    const int x = (layoutDirection() == Qt::RightToLeft)
+        ? (width() - m_menu->sizeHint().width())
+        : 0;
+    const QPoint p = mapToGlobal(QPoint(x, height()));
     m_menu->popup(p);
 
     QComboBox::hidePopup();
@@ -57,14 +62,24 @@ void ComboBoxMenuButton::showPopup()
 SpeedWidget::SpeedWidget(PropertiesWidget *parent)
     : QWidget(parent)
 {
+    const bool modernTheme = UIThemeManager::instance()->isModernThemeActive();
+
     m_layout = new QVBoxLayout(this);
-    m_layout->setContentsMargins(0, 0, 0, 0);
-    m_layout->setSpacing(3);
+    if (modernTheme)
+    {
+        m_layout->setContentsMargins(10, 6, 10, 6);
+        m_layout->setSpacing(6);
+    }
+    else
+    {
+        m_layout->setContentsMargins(0, 0, 0, 0);
+        m_layout->setSpacing(3);
+    }
 
     m_hlayout = new QHBoxLayout();
     m_hlayout->setContentsMargins(0, 0, 0, 0);
 
-    m_periodLabel = new QLabel(u"<b>" + tr("Period:") + u"</b>");
+    m_periodLabel = new QLabel(modernTheme ? tr("Period:") : (u"<b>" + tr("Period:") + u"</b>"));
 
     m_periodCombobox = new QComboBox();
     m_periodCombobox->addItem(tr("1 Minute"));
@@ -102,12 +117,20 @@ SpeedWidget::SpeedWidget(PropertiesWidget *parent)
     m_graphsButton = new ComboBoxMenuButton(this, m_graphsMenu);
     m_graphsButton->addItem(tr("Select Graphs"));
 
+    if (modernTheme)
+    {
+        m_periodCombobox->setFixedHeight(28);
+        m_graphsButton->setFixedHeight(28);
+    }
+
     m_hlayout->addWidget(m_periodLabel);
     m_hlayout->addWidget(m_periodCombobox);
     m_hlayout->addStretch();
     m_hlayout->addWidget(m_graphsButton);
 
     m_plot = new SpeedPlotView(this);
+    if (modernTheme)
+        m_plot->setFrameShape(QFrame::NoFrame);
     connect(BitTorrent::Session::instance(), &BitTorrent::Session::statsUpdated, this, &SpeedWidget::update);
 
     m_layout->addLayout(m_hlayout);

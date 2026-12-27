@@ -216,6 +216,9 @@ QVariant TransferListModel::headerData(const int section, const Qt::Orientation 
         }
         else if (role == Qt::TextAlignmentRole)
         {
+            if (const auto *themeMgr = UIThemeManager::instance(); themeMgr && themeMgr->isModernThemeActive())
+                return QVariant(Qt::AlignLeading | Qt::AlignVCenter);
+
             switch (section)
             {
             case TR_AMOUNT_DOWNLOADED:

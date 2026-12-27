@@ -29,7 +29,9 @@
 
 #pragma once
 
+#include <QByteArray>
 #include <QObject>
+#include <QString>
 #include <QUrl>
 
 #include "base/utils/version.h"
@@ -47,29 +49,59 @@ class ProgramUpdater final : public QObject
 public:
     using Version = Utils::Version<4, 3>;
 
+    enum class ReleaseStage
+    {
+        Alpha = 0,
+        Beta = 1,
+        Preview = 2,
+        RC = 3,
+        Stable = 4
+    };
+
+    enum class TargetPlatform
+    {
+        Windows,
+        MacOS,
+        Other
+    };
+
+    struct ReleaseVersion
+    {
+        Version numeric;
+        ReleaseStage stage = ReleaseStage::Stable;
+        int stageNumber = 0;
+
+        bool isValid() const { return numeric.isValid(); }
+    };
+
+    struct ReleaseInfo
+    {
+        ReleaseVersion version;
+        QString tagName;
+        QUrl downloadUrl;
+        QUrl changelogUrl;
+
+        bool isValid() const { return version.isValid() && !tagName.isEmpty(); }
+    };
+
     using QObject::QObject;
 
     void checkForUpdates();
     Version getNewVersion() const;
+    QString getNewVersionString() const;
+    QUrl getDownloadUrl() const;
+    QUrl getChangelogUrl() const;
     bool updateProgram() const;
+
+    static ReleaseVersion parseReleaseTag(const QString &tag);
+    static bool isReleaseMoreRecent(const ReleaseVersion &remote, const ReleaseVersion &current);
+    static ReleaseInfo parseGitHubReleases(const QByteArray &jsonData, const ReleaseVersion &currentVersion, TargetPlatform platform);
 
 signals:
     void updateCheckFinished();
 
-private slots:
-    void fallbackDownloadFinished(const Net::DownloadResult &result, Version &version);
-
 private:
-    enum class RemoteSource
-    {
-        QbtMain,
-        QbtBackup
-    };
+    void downloadFinished(const Net::DownloadResult &result);
 
-    void handleFinishedRequest();
-    RemoteSource getLatestRemoteSource() const;
-
-    int m_pendingRequestCount = 0;
-    Version m_qbtMainVersion;
-    Version m_qbtBackupVersion;
+    ReleaseInfo m_latestRelease;
 };

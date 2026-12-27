@@ -76,7 +76,7 @@ PropTabBar::PropTabBar(QWidget *parent)
     : QHBoxLayout(parent)
 {
     const bool modernTheme = UIThemeManager::instance()->isModernThemeActive();
-    setAlignment(Qt::AlignLeft | Qt::AlignCenter);
+    setAlignment(modernTheme ? Qt::AlignVCenter : (Qt::AlignLeft | Qt::AlignCenter));
     setSpacing(modernTheme ? 2 : 3);
     m_btnGroup = new QButtonGroup(this);
 

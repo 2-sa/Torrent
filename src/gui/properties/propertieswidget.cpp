@@ -54,6 +54,7 @@
 #include "gui/autoexpandabledialog.h"
 #include "gui/filterpatternformatmenu.h"
 #include "gui/lineedit.h"
+#include "gui/moderntheme.h"
 #include "gui/trackerlist/trackerlistwidget.h"
 #include "gui/uithememanager.h"
 #include "gui/utils.h"
@@ -132,10 +133,31 @@ PropertiesWidget::PropertiesWidget(QWidget *parent)
 
     // Tracker list
     m_trackerList = new TrackerListWidget(this);
-    m_ui->trackerUpButton->setIcon(UIThemeManager::instance()->getIcon(u"go-up"_s));
-    m_ui->trackerUpButton->setIconSize(Utils::Gui::smallIconSize());
-    m_ui->trackerDownButton->setIcon(UIThemeManager::instance()->getIcon(u"go-down"_s));
-    m_ui->trackerDownButton->setIconSize(Utils::Gui::smallIconSize());
+    if (modernTheme)
+    {
+        const auto refreshTrackerIcons = [this]()
+        {
+            const auto *mgr = UIThemeManager::instance();
+            if (!mgr->isModernThemeActive())
+                return;
+            const ModernTheme::SurfaceTokens surfaces = ModernTheme::surfaceTokens(mgr->isModernDarkMode());
+            m_ui->trackerUpButton->setIcon(ModernTheme::tintedIcon(u"chevron-up"_s, surfaces.textSecondary, 14));
+            m_ui->trackerDownButton->setIcon(ModernTheme::tintedIcon(u"chevron-down"_s, surfaces.textSecondary, 14));
+        };
+        refreshTrackerIcons();
+        m_ui->trackerUpButton->setFixedSize(28, 28);
+        m_ui->trackerUpButton->setIconSize(QSize(14, 14));
+        m_ui->trackerDownButton->setFixedSize(28, 28);
+        m_ui->trackerDownButton->setIconSize(QSize(14, 14));
+        connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, refreshTrackerIcons);
+    }
+    else
+    {
+        m_ui->trackerUpButton->setIcon(UIThemeManager::instance()->getIcon(u"go-up"_s));
+        m_ui->trackerUpButton->setIconSize(Utils::Gui::smallIconSize());
+        m_ui->trackerDownButton->setIcon(UIThemeManager::instance()->getIcon(u"go-down"_s));
+        m_ui->trackerDownButton->setIconSize(Utils::Gui::smallIconSize());
+    }
     connect(m_ui->trackerUpButton, &QPushButton::clicked, m_trackerList, &TrackerListWidget::decreaseSelectedTrackerTiers);
     connect(m_ui->trackerDownButton, &QPushButton::clicked, m_trackerList, &TrackerListWidget::increaseSelectedTrackerTiers);
     m_ui->hBoxLayoutTrackers->insertWidget(0, m_trackerList);
@@ -147,6 +169,15 @@ PropertiesWidget::PropertiesWidget(QWidget *parent)
     if (modernTheme)
     {
         m_ui->scrollArea->setFrameShape(QFrame::NoFrame);
+        m_trackerList->setFrameShape(QFrame::NoFrame);
+        m_peerList->setFrameShape(QFrame::NoFrame);
+        m_ui->listWebSeeds->setFrameShape(QFrame::NoFrame);
+        m_ui->filesList->setFrameShape(QFrame::NoFrame);
+        for (QLabel *label : asConst(m_ui->pageGeneral->findChildren<QLabel *>()))
+        {
+            if (label->alignment().testFlag(Qt::AlignTrailing))
+                label->setAlignment(Qt::AlignLeading | (label->alignment() & Qt::AlignVertical_Mask));
+        }
         m_tabFrame = new QFrame(this);
         m_tabFrame->setObjectName(u"modernPropTabFrame"_s);
         m_tabBar->setContentsMargins(8, 0, 8, 0);
@@ -221,6 +252,7 @@ void PropertiesWidget::setVisibility(const bool visible)
 
     if (visible && (m_state == REDUCED))
     {
+        setMaximumSize(maximumSize().width(), QWIDGETSIZE_MAX);
         m_ui->stackedProperties->setVisible(true);
         if (m_handleWidth != -1)
             hSplitter->setHandleWidth(m_handleWidth);
@@ -231,7 +263,6 @@ void PropertiesWidget::setVisibility(const bool visible)
         else
             hSplitter->setSizes({qMax(300, hSplitter->height() - 260), 260});
         m_state = VISIBLE;
-        setMaximumSize(maximumSize().width(), QWIDGETSIZE_MAX);
         // Force refresh
         loadDynamicData();
     }
