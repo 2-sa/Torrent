@@ -487,7 +487,8 @@ QFrame#modernPropTabFrame {
     border-top: 1px solid @BORDER@;
     border-bottom: 1px solid @BORDER@;
 }
-QPushButton[modernPropTab="true"] {
+QPushButton[modernPropTab="true"],
+QPushButton[modernPropTab="true"]:default {
     background: transparent;
     color: @TEXT2@;
     border: none;
@@ -497,18 +498,22 @@ QPushButton[modernPropTab="true"] {
     font-size: 12px;
     font-weight: 500;
 }
-QPushButton[modernPropTab="true"]:hover {
+QPushButton[modernPropTab="true"]:hover,
+QPushButton[modernPropTab="true"]:default:hover {
     color: @TEXT1@;
     background: transparent;
 }
-QPushButton[modernPropTab="true"][modernPropTabActive="true"] {
+QPushButton[modernPropTab="true"][modernPropTabActive="true"],
+QPushButton[modernPropTab="true"][modernPropTabActive="true"]:default {
+    background: transparent;
     color: @TEXT1@;
+    border: none;
     border-bottom: 2px solid @ACCENT@;
     font-weight: 500;
 }
 
 /* Inputs, Combos, Buttons */
-QLineEdit, QSpinBox, QDoubleSpinBox, QComboBox {
+QLineEdit, QSpinBox, QDoubleSpinBox, QTimeEdit, QDateTimeEdit, QComboBox {
     background-color: @PLANE0@;
     color: @TEXT1@;
     border: 1px solid @BORDER@;
@@ -527,12 +532,12 @@ QPlainTextEdit, QTextEdit {
     selection-background-color: @ACCENT@;
     selection-color: @ACCENT_FG@;
 }
-QLineEdit:hover, QSpinBox:hover, QDoubleSpinBox:hover, QComboBox:hover,
+QLineEdit:hover, QSpinBox:hover, QDoubleSpinBox:hover, QTimeEdit:hover, QDateTimeEdit:hover, QComboBox:hover,
 QPlainTextEdit:hover, QTextEdit:hover {
     border-color: @BORDER_STRONG@;
 }
 QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus,
-QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {
+QSpinBox:focus, QDoubleSpinBox:focus, QTimeEdit:focus, QDateTimeEdit:focus, QComboBox:focus {
     border-color: @ACCENT@;
 }
 LineEdit {
@@ -573,30 +578,30 @@ QComboBox QAbstractItemView::item {
     border-radius: 4px;
 }
 
-QSpinBox::up-button, QDoubleSpinBox::up-button {
+QSpinBox::up-button, QDoubleSpinBox::up-button, QTimeEdit::up-button, QDateTimeEdit::up-button {
     subcontrol-origin: border;
     subcontrol-position: top right;
     width: 18px;
     border: none;
     background: transparent;
 }
-QSpinBox::down-button, QDoubleSpinBox::down-button {
+QSpinBox::down-button, QDoubleSpinBox::down-button, QTimeEdit::down-button, QDateTimeEdit::down-button {
     subcontrol-origin: border;
     subcontrol-position: bottom right;
     width: 18px;
     border: none;
     background: transparent;
 }
-QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover,
-QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover {
+QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover, QTimeEdit::up-button:hover, QDateTimeEdit::up-button:hover,
+QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover, QTimeEdit::down-button:hover, QDateTimeEdit::down-button:hover {
     background-color: @PLANE3@;
 }
-QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow, QTimeEdit::up-arrow, QDateTimeEdit::up-arrow {
     image: url(:/icons/modern/chevron-up.svg);
     width: 12px;
     height: 12px;
 }
-QSpinBox::down-arrow, QDoubleSpinBox::down-arrow {
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow, QTimeEdit::down-arrow, QDateTimeEdit::down-arrow {
     image: url(:/icons/modern/chevron-down.svg);
     width: 12px;
     height: 12px;
@@ -751,8 +756,8 @@ QGroupBox#modernInlineCheckGroup,
 QGroupBox[modernNestedGroup="true"] {
     border: none;
     border-radius: 0px;
-    margin-top: 18px;
-    padding: 4px 0px 0px 0px;
+    margin-top: 14px;
+    padding: 18px 0px 6px 0px;
 }
 QGroupBox#modernInlineCheckGroup::title,
 QGroupBox[modernNestedGroup="true"]::title {
@@ -760,6 +765,37 @@ QGroupBox[modernNestedGroup="true"]::title {
     padding: 0px;
     background-color: transparent;
     color: @TEXT2@;
+}
+OptionsDialog QGroupBox {
+    background-color: transparent;
+    border: none;
+    border-top: 1px solid @BORDER@;
+    border-radius: 0px;
+    margin-top: 16px;
+    padding: 20px 2px 8px 2px;
+    font-weight: 600;
+    color: @TEXT1@;
+}
+OptionsDialog QGroupBox::title {
+    subcontrol-origin: margin;
+    margin: 0px;
+    padding: 0px 6px 0px 0px;
+    background-color: @PLANE1@;
+    color: @TEXT1@;
+    font-size: 13px;
+    font-weight: 600;
+}
+OptionsDialog QGroupBox[modernNestedGroup="true"] {
+    border: none;
+    margin-top: 12px;
+    padding: 20px 2px 6px 2px;
+    font-weight: 500;
+}
+OptionsDialog QGroupBox[modernNestedGroup="true"]::title {
+    color: @TEXT2@;
+    font-size: 12px;
+    font-weight: 500;
+    background-color: transparent;
 }
 QFrame#modernSettingsTopBar {
     background-color: @PLANE2@;
@@ -769,7 +805,8 @@ QFrame#modernSettingsSubBar {
     background-color: @PLANE1@;
     border-bottom: 1px solid @BORDER@;
 }
-QPushButton[modernSubTab="true"] {
+QPushButton[modernSubTab="true"],
+QPushButton[modernSubTab="true"]:default {
     background-color: transparent;
     color: @TEXT2@;
     border: none;
@@ -778,13 +815,16 @@ QPushButton[modernSubTab="true"] {
     font-size: 12px;
     font-weight: 500;
 }
-QPushButton[modernSubTab="true"]:hover {
+QPushButton[modernSubTab="true"]:hover,
+QPushButton[modernSubTab="true"]:default:hover {
     background-color: @ROW_HOVER@;
     color: @TEXT1@;
 }
-QPushButton[modernSubTab="true"][modernSubTabActive="true"] {
+QPushButton[modernSubTab="true"][modernSubTabActive="true"],
+QPushButton[modernSubTab="true"][modernSubTabActive="true"]:default {
     background-color: @PLANE3@;
     color: @TEXT1@;
+    border: none;
 }
 QFrame#modernAddSummaryCard {
     background-color: @PLANE2@;

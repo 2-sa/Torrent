@@ -34,13 +34,16 @@
 #include <chrono>
 #include <limits>
 
+#include <QAbstractSpinBox>
 #include <QApplication>
 #include <QCheckBox>
 #include <QClipboard>
 #include <QCoreApplication>
+#include <QDateTimeEdit>
 #include <QDebug>
 #include <QDesktopServices>
 #include <QDialogButtonBox>
+#include <QDoubleSpinBox>
 #include <QEvent>
 #include <QFileDialog>
 #include <QFormLayout>
@@ -48,6 +51,7 @@
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QPixmap>
 #include <QRadioButton>
@@ -56,6 +60,8 @@
 #include <QStyle>
 #include <QStyleFactory>
 #include <QSystemTrayIcon>
+#include <QTimeEdit>
+#include <QToolButton>
 
 #ifdef Q_OS_WIN
 #include <QProcess>
@@ -2375,11 +2381,17 @@ void OptionsDialog::setupModernAppearanceControls()
 
     auto *modernGroup = new QGroupBox(tr("Modern Appearance"), interfaceContainer);
     auto *formLayout = new QFormLayout(modernGroup);
+    formLayout->setFieldGrowthPolicy(QFormLayout::FieldsStayAtSizeHint);
+    formLayout->setContentsMargins(0, 4, 0, 4);
+    formLayout->setHorizontalSpacing(14);
+    formLayout->setVerticalSpacing(8);
 
     m_checkModernTheme = new QCheckBox(tr("Use modern theme"), modernGroup);
     m_checkModernTheme->setToolTip(tr("Restart qBittorrent to apply layout changes."));
     m_comboModernAccent = new QComboBox(modernGroup);
+    m_comboModernAccent->setFixedWidth(220);
     m_comboRowDensity = new QComboBox(modernGroup);
+    m_comboRowDensity->setFixedWidth(220);
 
     for (const ModernTheme::AccentSpec &accent : ModernTheme::accents())
     {
@@ -2426,20 +2438,20 @@ namespace
 {
     struct ModernSettingsCategory
     {
-        int titleTabIndex = 0;
+        int titleTabIndex = -1; // -1 = General, -2 = Search / RSS
         QList<int> pageTabs;
     };
 
     QList<ModernSettingsCategory> modernSettingsCategories()
     {
         return {
-            {0, {0, 1}},          // Behavior + Downloads
-            {2, {3, 2, 4}},       // Speed + Connection + BitTorrent
-            {5, {5, 6}},          // Search + RSS
+            {-1, {0, 1}},         // General: Behavior + Downloads
+            {2, {2, 3, 4}},       // Connection: Connection + Speed + BitTorrent
+            {-2, {5, 6}},         // Search / RSS
 #ifdef DISABLE_WEBUI
             {8, {8}}              // Advanced
 #else
-            {8, {7, 8}}           // WebUI + Advanced
+            {8, {7, 8}}           // Advanced: WebUI + Advanced
 #endif
         };
     }
@@ -2487,27 +2499,126 @@ void OptionsDialog::setupModernLayout()
     m_ui->tabSelection->setVisible(false);
     m_ui->hsplitter->setHandleWidth(0);
 
-    // Strip outer frames on all scroll areas and flatten nested QGroupBoxes
-    for (QScrollArea *area : m_ui->tabOption->findChildren<QScrollArea *>())
+    // Move verbose style hint into tooltip so it does not float across the dialog
+    if (m_ui->labelStyleHint && m_ui->comboStyle)
     {
-        area->setFrameShape(QFrame::NoFrame);
-        if (area->viewport())
-            area->viewport()->setAutoFillBackground(false);
+        if (!m_ui->labelStyleHint->text().isEmpty())
+            m_ui->comboStyle->setToolTip(m_ui->labelStyleHint->text());
+        m_ui->labelStyleHint->setVisible(false);
     }
-    for (QGroupBox *box : m_ui->tabOption->findChildren<QGroupBox *>())
+
+    // Hide legacy decorative speedometer pixmaps on the Speed page
+    if (m_ui->labelGlobalRate)
+        m_ui->labelGlobalRate->setVisible(false);
+    if (m_ui->labelAltRate)
+        m_ui->labelAltRate->setVisible(false);
+
+    // Strip outer frames on all scroll areas, flatten nested QGroupBoxes, and normalize input geometry
+    for (int pageIdx = 0; pageIdx < m_ui->tabOption->count(); ++pageIdx)
     {
-        QWidget *ancestor = box->parentWidget();
-        while (ancestor && (ancestor != m_ui->tabOption))
+        QWidget *page = m_ui->tabOption->widget(pageIdx);
+        if (!page || (pageIdx == TAB_ADVANCED))
+            continue;
+
+        for (QScrollArea *area : page->findChildren<QScrollArea *>())
         {
-            if (qobject_cast<QGroupBox *>(ancestor))
+            area->setFrameShape(QFrame::NoFrame);
+            if (area->viewport())
+                area->viewport()->setAutoFillBackground(false);
+            if (QWidget *content = area->widget())
             {
-                box->setProperty("modernNestedGroup", true);
-                box->setFlat(true);
-                box->style()->unpolish(box);
-                box->style()->polish(box);
-                break;
+                if (QLayout *contentLayout = content->layout())
+                {
+                    contentLayout->setContentsMargins(22, 8, 22, 20);
+                    contentLayout->setSpacing(10);
+                }
             }
-            ancestor = ancestor->parentWidget();
+        }
+
+        for (QGroupBox *box : page->findChildren<QGroupBox *>())
+        {
+            QWidget *ancestor = box->parentWidget();
+            while (ancestor && (ancestor != page))
+            {
+                if (qobject_cast<QGroupBox *>(ancestor))
+                {
+                    box->setProperty("modernNestedGroup", true);
+                    box->setFlat(true);
+                    box->style()->unpolish(box);
+                    box->style()->polish(box);
+                    break;
+                }
+                ancestor = ancestor->parentWidget();
+            }
+        }
+
+        for (QFormLayout *fl : page->findChildren<QFormLayout *>())
+        {
+            fl->setFieldGrowthPolicy(QFormLayout::FieldsStayAtSizeHint);
+            fl->setHorizontalSpacing(14);
+            fl->setVerticalSpacing(8);
+        }
+
+        for (QComboBox *cb : page->findChildren<QComboBox *>())
+        {
+            if (cb->parentWidget() && qobject_cast<FileSystemPathEdit *>(cb->parentWidget()))
+                continue;
+            cb->setFixedHeight(28);
+            cb->setMinimumWidth(200);
+            cb->setMaximumWidth(240);
+            cb->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        }
+
+        for (QSpinBox *sb : page->findChildren<QSpinBox *>())
+        {
+            sb->setFixedHeight(28);
+            sb->setMinimumWidth(120);
+            sb->setMaximumWidth(150);
+            sb->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        }
+
+        for (QDoubleSpinBox *dsb : page->findChildren<QDoubleSpinBox *>())
+        {
+            dsb->setFixedHeight(28);
+            dsb->setMinimumWidth(120);
+            dsb->setMaximumWidth(150);
+            dsb->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        }
+
+        for (QTimeEdit *te : page->findChildren<QTimeEdit *>())
+        {
+            te->setFixedHeight(28);
+            te->setMinimumWidth(100);
+            te->setMaximumWidth(116);
+            te->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        }
+
+        for (FileSystemPathEdit *pathEdit : page->findChildren<FileSystemPathEdit *>())
+        {
+            pathEdit->setMaximumWidth(400);
+            for (QLineEdit *innerEdit : pathEdit->findChildren<QLineEdit *>())
+                innerEdit->setFixedHeight(28);
+            for (QToolButton *innerBtn : pathEdit->findChildren<QToolButton *>())
+                innerBtn->setFixedHeight(28);
+        }
+
+        for (QLineEdit *le : page->findChildren<QLineEdit *>())
+        {
+            QWidget *p = le->parentWidget();
+            if (p && (qobject_cast<QAbstractSpinBox *>(p) || qobject_cast<QComboBox *>(p) || qobject_cast<FileSystemPathEdit *>(p)))
+                continue;
+            le->setFixedHeight(28);
+            if (le->maximumWidth() > 360)
+                le->setMaximumWidth(340);
+            if (le->minimumWidth() < 180)
+                le->setMinimumWidth(200);
+        }
+
+        for (QPushButton *pb : page->findChildren<QPushButton *>())
+        {
+            pb->setAutoDefault(false);
+            pb->setDefault(false);
+            pb->setFixedHeight(28);
         }
     }
 
@@ -2522,9 +2633,18 @@ void OptionsDialog::setupModernLayout()
     m_modernCategoryBtns.clear();
     for (int i = 0; i < categories.size(); ++i)
     {
-        const QString title = m_ui->tabSelection->item(categories[i].titleTabIndex)->text();
+        QString title;
+        if (categories[i].titleTabIndex == -1)
+            title = QCoreApplication::translate("PropertiesWidget", "General");
+        else if (categories[i].titleTabIndex == -2)
+            title = m_ui->tabSelection->item(TAB_SEARCH)->text() + u" / "_s + m_ui->tabSelection->item(TAB_RSS)->text();
+        else
+            title = m_ui->tabSelection->item(categories[i].titleTabIndex)->text();
+
         auto *btn = new QPushButton(title, topBar);
         btn->setProperty("modernPropTab", true);
+        btn->setAutoDefault(false);
+        btn->setDefault(false);
         btn->setFlat(true);
         btn->setCursor(Qt::PointingHandCursor);
         connect(btn, &QPushButton::clicked, this, [this, i]() { selectModernCategory(i); });
@@ -2568,11 +2688,20 @@ void OptionsDialog::setupModernLayout()
     footerLayout->addWidget(m_ui->buttonBox);
 
     if (QPushButton *okBtn = m_ui->buttonBox->button(QDialogButtonBox::Ok))
+    {
         okBtn->setFixedHeight(28);
+        okBtn->setDefault(true);
+    }
     if (QPushButton *cancelBtn = m_ui->buttonBox->button(QDialogButtonBox::Cancel))
+    {
         cancelBtn->setFixedHeight(28);
+        cancelBtn->setAutoDefault(false);
+    }
     if (m_applyButton)
+    {
         m_applyButton->setFixedHeight(28);
+        m_applyButton->setAutoDefault(false);
+    }
 
     m_ui->verticalLayout_3->setContentsMargins(0, 0, 0, 0);
     m_ui->verticalLayout_3->setSpacing(0);
@@ -2637,6 +2766,8 @@ void OptionsDialog::syncModernNavigation(const int tabIndex)
         auto *pill = new QPushButton(m_ui->tabSelection->item(pageIdx)->text(), m_modernSubTabLayout->parentWidget());
         pill->setProperty("modernSubTab", true);
         pill->setProperty("modernSubTabActive", pageIdx == tabIndex);
+        pill->setAutoDefault(false);
+        pill->setDefault(false);
         pill->setFlat(true);
         pill->setCursor(Qt::PointingHandCursor);
         connect(pill, &QPushButton::clicked, this, [this, pageIdx]()
