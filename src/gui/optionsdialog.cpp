@@ -2748,11 +2748,12 @@ void OptionsDialog::syncModernNavigation(const int tabIndex)
         btn->style()->polish(btn);
     }
 
-    // Rebuild sub-tab pills for the active category
+    // Rebuild sub-tab pills safely (never synchronously delete the sender inside clicked())
     for (QPushButton *oldBtn : asConst(m_modernSubTabBtns))
     {
         m_modernSubTabLayout->removeWidget(oldBtn);
-        delete oldBtn;
+        oldBtn->hide();
+        oldBtn->deleteLater();
     }
     m_modernSubTabBtns.clear();
 
