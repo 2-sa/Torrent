@@ -103,6 +103,7 @@ private:
     void setContentFilterPattern();
     void setupModernLayout();
     void setModernTabIndex(int index);
+    void updateModernDialogSize();
     void updateModernThemeAssets();
 
     Ui::AddNewTorrentDialog *m_ui = nullptr;
@@ -113,6 +114,7 @@ private:
     LineEdit *m_filterLine = nullptr;
     bool m_modernLayoutActive = false;
     QStackedWidget *m_modernStack = nullptr;
+    QWidget *m_modernSettingsPage = nullptr;
     QPushButton *m_modernSettingsTabBtn = nullptr;
     QPushButton *m_modernFilesTabBtn = nullptr;
     QToolButton *m_modernAdvancedToggle = nullptr;

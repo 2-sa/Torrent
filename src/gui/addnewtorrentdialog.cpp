@@ -311,8 +311,7 @@ void AddNewTorrentDialog::loadState()
 {
     if (m_modernLayoutActive)
     {
-        const QSize dialogSize = m_storeModernDialogSize;
-        resize(dialogSize.isValid() ? dialogSize : QSize(580, 560));
+        updateModernDialogSize();
         return;
     }
 
@@ -333,7 +332,8 @@ void AddNewTorrentDialog::saveState()
 
     if (m_modernLayoutActive)
     {
-        m_storeModernDialogSize = size();
+        if (m_modernStack && (m_modernStack->currentIndex() == 1))
+            m_storeModernDialogSize = size();
     }
     else
     {
@@ -967,6 +967,8 @@ void AddNewTorrentDialog::setupModernLayout()
     {
         auto *btn = new QPushButton(text, tabFrame);
         btn->setProperty("modernPropTab", true);
+        btn->setAutoDefault(false);
+        btn->setDefault(false);
         btn->setFlat(true);
         btn->setCursor(Qt::PointingHandCursor);
         return btn;
@@ -991,15 +993,16 @@ void AddNewTorrentDialog::setupModernLayout()
     settingsScroll->viewport()->setAutoFillBackground(false);
 
     auto *settingsPage = new QWidget(settingsScroll);
+    m_modernSettingsPage = settingsPage;
     auto *settingsLayout = new QVBoxLayout(settingsPage);
-    settingsLayout->setContentsMargins(16, 14, 16, 12);
-    settingsLayout->setSpacing(12);
+    settingsLayout->setContentsMargins(14, 12, 14, 10);
+    settingsLayout->setSpacing(10);
 
     // Summary card (Size & Free Disk Space — shown once)
     auto *summaryCard = new QFrame(settingsPage);
     summaryCard->setObjectName(u"modernAddSummaryCard"_s);
     auto *summaryLayout = new QHBoxLayout(summaryCard);
-    summaryLayout->setContentsMargins(12, 8, 12, 8);
+    summaryLayout->setContentsMargins(12, 7, 12, 7);
     summaryLayout->setSpacing(8);
     m_ui->labelSize->setObjectName(u"modernSectionHeading"_s);
     m_ui->labelSizeData->setWordWrap(true);
@@ -1068,7 +1071,7 @@ void AddNewTorrentDialog::setupModernLayout()
     m_modernAdvancedPanel = new QWidget(settingsPage);
     auto *advLayout = new QVBoxLayout(m_modernAdvancedPanel);
     advLayout->setContentsMargins(0, 6, 0, 4);
-    advLayout->setSpacing(10);
+    advLayout->setSpacing(8);
 
     auto *combosGrid = new QGridLayout;
     combosGrid->setHorizontalSpacing(10);
@@ -1107,6 +1110,7 @@ void AddNewTorrentDialog::setupModernLayout()
     {
         m_modernAdvancedPanel->setVisible(open);
         updateModernThemeAssets();
+        updateModernDialogSize();
     });
 
     settingsLayout->addWidget(m_modernAdvancedToggle);
@@ -1134,6 +1138,7 @@ void AddNewTorrentDialog::setupModernLayout()
     {
         m_modernDetailsPanel->setVisible(open);
         updateModernThemeAssets();
+        updateModernDialogSize();
     });
 
     settingsLayout->addWidget(m_modernDetailsToggle);
@@ -1153,11 +1158,18 @@ void AddNewTorrentDialog::setupModernLayout()
 
     // Consolidate footer into a single clean row
     m_ui->buttonSave->setObjectName(u"modernGhostBtn"_s);
+    m_ui->buttonSave->setAutoDefault(false);
     m_ui->buttonSave->setFixedHeight(28);
     if (QPushButton *okBtn = m_ui->buttonBox->button(QDialogButtonBox::Ok))
+    {
         okBtn->setFixedHeight(28);
+        okBtn->setDefault(true);
+    }
     if (QPushButton *cancelBtn = m_ui->buttonBox->button(QDialogButtonBox::Cancel))
+    {
         cancelBtn->setFixedHeight(28);
+        cancelBtn->setAutoDefault(false);
+    }
 
     auto *footerFrame = new QFrame(this);
     footerFrame->setObjectName(u"modernPropTabFrame"_s);
@@ -1177,6 +1189,7 @@ void AddNewTorrentDialog::setupModernLayout()
     m_ui->AddNewTorrentDialogLayout->insertWidget(1, m_modernStack, 1);
     m_ui->AddNewTorrentDialogLayout->addWidget(footerFrame);
 
+    setMinimumSize(460, 300);
     setModernTabIndex(0);
     updateModernThemeAssets();
     connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, &AddNewTorrentDialog::updateModernThemeAssets);
@@ -1187,7 +1200,20 @@ void AddNewTorrentDialog::setModernTabIndex(const int index)
     if (!m_modernStack)
         return;
 
+    const int prevIndex = m_modernStack->currentIndex();
+    if ((prevIndex == 1) && (index == 0) && isVisible())
+        m_storeModernDialogSize = size();
+
     m_modernStack->setCurrentIndex(index);
+
+    // Let QStackedWidget shrink cleanly to the compact Settings page when Files tab is inactive
+    if (QWidget *filesPage = m_modernStack->widget(1))
+    {
+        filesPage->setSizePolicy(
+            (index == 1) ? QSizePolicy::Preferred : QSizePolicy::Ignored,
+            (index == 1) ? QSizePolicy::Preferred : QSizePolicy::Ignored);
+    }
+
     const auto applyActive = [](QPushButton *btn, const bool active)
     {
         if (!btn)
@@ -1198,6 +1224,32 @@ void AddNewTorrentDialog::setModernTabIndex(const int index)
     };
     applyActive(m_modernSettingsTabBtn, index == 0);
     applyActive(m_modernFilesTabBtn, index == 1);
+
+    updateModernDialogSize();
+}
+
+void AddNewTorrentDialog::updateModernDialogSize()
+{
+    if (!m_modernLayoutActive || !m_modernStack)
+        return;
+
+    if (m_modernStack->currentIndex() == 1)
+    {
+        const QSize stored = m_storeModernDialogSize;
+        const int targetW = (stored.isValid() && (stored.width() >= 600)) ? stored.width() : 680;
+        const int targetH = (stored.isValid() && (stored.height() >= 460)) ? stored.height() : 520;
+        resize(targetW, targetH);
+        return;
+    }
+
+    // Compact height tightly fitted to the active Settings content (zero wasted empty space)
+    if (m_modernSettingsPage && m_modernSettingsPage->layout())
+        m_modernSettingsPage->layout()->activate();
+
+    const int contentH = m_modernSettingsPage ? m_modernSettingsPage->sizeHint().height() : 280;
+    const int chromeH = 84; // top tab bar + footer bar
+    const int targetH = std::clamp(contentH + chromeH, 330, 560);
+    resize(500, targetH);
 }
 
 void AddNewTorrentDialog::updateModernThemeAssets()
