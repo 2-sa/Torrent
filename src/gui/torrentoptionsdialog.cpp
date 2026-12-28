@@ -407,6 +407,8 @@ TorrentOptionsDialog::TorrentOptionsDialog(QWidget *parent, const QList<BitTorre
         for (QPushButton *b : {pathTabBtn, speedTabBtn})
         {
             b->setProperty("modernPropTab", true);
+            b->setAutoDefault(false);
+            b->setDefault(false);
             b->setFlat(true);
             b->setCursor(Qt::PointingHandCursor);
             tabLayout->addWidget(b);

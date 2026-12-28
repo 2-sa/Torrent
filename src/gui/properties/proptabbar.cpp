@@ -80,19 +80,22 @@ PropTabBar::PropTabBar(QWidget *parent)
     setSpacing(modernTheme ? 2 : 3);
     m_btnGroup = new QButtonGroup(this);
 
-    const auto makeTabButton = [&](const QIcon &icon, const QString &text, const QKeySequence &shortcut, const int id)
+    const auto makeTabButton = [&](const QString &iconId, const QString &fallbackIconId, const QString &text, const QKeySequence &shortcut, const int id)
     {
         auto *btn = new PropTabButton(text, parent);
 #ifndef Q_OS_MACOS
         if (!modernTheme)
-            btn->setIcon(icon);
+            btn->setIcon(UIThemeManager::instance()->getIcon(iconId, fallbackIconId));
 #else
-        Q_UNUSED(icon);
+        Q_UNUSED(iconId);
+        Q_UNUSED(fallbackIconId);
 #endif
         if (modernTheme)
         {
             btn->setProperty("modernPropTab", true);
             btn->setProperty("modernPropTabActive", false);
+            btn->setAutoDefault(false);
+            btn->setDefault(false);
             btn->setFlat(true);
             btn->setCursor(Qt::PointingHandCursor);
         }
@@ -102,25 +105,25 @@ PropTabBar::PropTabBar(QWidget *parent)
     };
 
     // General tab
-    makeTabButton(UIThemeManager::instance()->getIcon(u"help-about"_s, u"document-properties"_s),
+    makeTabButton(u"help-about"_s, u"document-properties"_s,
         tr("General"), Qt::ALT | Qt::Key_G, MainTab);
     // Trackers tab
-    makeTabButton(UIThemeManager::instance()->getIcon(u"trackers"_s, u"network-server"_s),
+    makeTabButton(u"trackers"_s, u"network-server"_s,
         tr("Trackers"), Qt::ALT | Qt::Key_C, TrackersTab);
     // Peers tab
-    makeTabButton(UIThemeManager::instance()->getIcon(u"peers"_s),
+    makeTabButton(u"peers"_s, {},
         tr("Peers"), Qt::ALT | Qt::Key_R, PeersTab);
     // URL seeds tab
-    makeTabButton(UIThemeManager::instance()->getIcon(u"network-server"_s),
+    makeTabButton(u"network-server"_s, {},
         tr("HTTP Sources"), Qt::ALT | Qt::Key_B, URLSeedsTab);
     // Files tab
-    makeTabButton(UIThemeManager::instance()->getIcon(u"directory"_s),
+    makeTabButton(u"directory"_s, {},
         tr("Content"), Qt::ALT | Qt::Key_Z, FilesTab);
     // Spacer
     if (!modernTheme)
         addItem(new QSpacerItem(0, 0, QSizePolicy::Expanding, QSizePolicy::Fixed));
     // Speed tab
-    makeTabButton(UIThemeManager::instance()->getIcon(u"chart-line"_s),
+    makeTabButton(u"chart-line"_s, {},
         tr("Speed"), Qt::ALT | Qt::Key_D, SpeedTab);
     if (modernTheme)
         addItem(new QSpacerItem(0, 0, QSizePolicy::Expanding, QSizePolicy::Fixed));

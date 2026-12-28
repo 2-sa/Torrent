@@ -85,18 +85,19 @@ namespace ModernTheme
 {
     QList<AccentSpec> accents()
     {
-        return {
+        static const QList<AccentSpec> list = {
             {u"blurple"_s, u"Blurple"_s, QColor(0x58, 0x65, 0xF2), QColor(0x47, 0x52, 0xC4), QColor(0xFF, 0xFF, 0xFF)},
             {u"indigo"_s, u"Indigo"_s, QColor(0x63, 0x66, 0xF1), QColor(0x4F, 0x46, 0xE5), QColor(0xFF, 0xFF, 0xFF)},
             {u"steel"_s, u"Steel"_s, QColor(0x3B, 0x82, 0xF6), QColor(0x25, 0x63, 0xEB), QColor(0xFF, 0xFF, 0xFF)},
             {u"emerald"_s, u"Emerald"_s, QColor(0x10, 0xB9, 0x81), QColor(0x05, 0x96, 0x69), QColor(0x0E, 0x0F, 0x12)},
             {u"mono"_s, u"Mono"_s, QColor(0xD4, 0xD4, 0xD8), QColor(0xE4, 0xE4, 0xE7), QColor(0x0E, 0x0F, 0x12)}
         };
+        return list;
     }
 
     AccentSpec accentById(const QString &id)
     {
-        const QList<AccentSpec> list = accents();
+        static const QList<AccentSpec> list = accents();
         for (const AccentSpec &spec : list)
         {
             if (spec.id.compare(id, Qt::CaseInsensitive) == 0)

@@ -110,6 +110,8 @@ FileSystemPathEdit::FileSystemPathEditPrivate::FileSystemPathEditPrivate(
         const auto refreshFolderIcon = [this]()
         {
             const auto *mgr = UIThemeManager::instance();
+            if (!mgr || !mgr->isModernThemeActive())
+                return;
             const ModernTheme::SurfaceTokens surfaces = ModernTheme::surfaceTokens(mgr->isModernDarkMode());
             m_browseAction->setIcon(ModernTheme::tintedIcon(u"folder"_s, surfaces.textSecondary, 15));
         };

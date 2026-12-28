@@ -177,6 +177,8 @@ TorrentCreatorDialog::TorrentCreatorDialog(QWidget *parent, const Path &defaultP
         for (QPushButton *b : {filesTabBtn, fieldsTabBtn})
         {
             b->setProperty("modernPropTab", true);
+            b->setAutoDefault(false);
+            b->setDefault(false);
             b->setFlat(true);
             b->setCursor(Qt::PointingHandCursor);
             tabLayout->addWidget(b);
@@ -194,10 +196,13 @@ TorrentCreatorDialog::TorrentCreatorDialog(QWidget *parent, const Path &defaultP
         filesLayout->setContentsMargins(16, 14, 16, 12);
         filesLayout->setSpacing(10);
         m_ui->addFileButton->setFixedHeight(28);
+        m_ui->addFileButton->setAutoDefault(false);
         m_ui->addFolderButton->setFixedHeight(28);
+        m_ui->addFolderButton->setAutoDefault(false);
         m_ui->comboTorrentFormat->setFixedHeight(28);
         m_ui->comboPieceSize->setFixedHeight(28);
         m_ui->buttonCalcTotalPieces->setFixedHeight(28);
+        m_ui->buttonCalcTotalPieces->setAutoDefault(false);
         m_ui->groupBox->setProperty("modernNestedGroup", true);
         m_ui->groupBox->setFlat(true);
         m_ui->groupBox_2->setProperty("modernNestedGroup", true);
