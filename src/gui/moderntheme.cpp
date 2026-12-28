@@ -29,6 +29,7 @@
 #include "moderntheme.h"
 
 #include <QFile>
+#include <QHash>
 #include <QPainter>
 #include <QPixmap>
 #include <QSvgRenderer>
@@ -1058,6 +1059,15 @@ QListWidget#commandPaletteList::item:selected {
 
     QIcon tintedIcon(const QString &name, const QColor &color, const int sizePx, const bool mirrorHorizontally)
     {
+        static QHash<QString, QIcon> cache;
+        const QString cacheKey = u"%1|%2|%3|%4"_s.arg(
+            name,
+            QString::number(color.rgba(), 16),
+            QString::number(sizePx),
+            mirrorHorizontally ? u"1"_s : u"0"_s);
+        if (const auto it = cache.constFind(cacheKey); it != cache.cend())
+            return *it;
+
         QFile file {u":/icons/modern/%1.svg"_s.arg(name)};
         if (!file.open(QIODevice::ReadOnly))
             return {};
@@ -1069,11 +1079,21 @@ QListWidget#commandPaletteList::item:selected {
         if (pixmap.isNull())
             return {};
 
-        return QIcon(pixmap);
+        if (cache.size() >= 128)
+            cache.clear();
+
+        QIcon icon(pixmap);
+        cache.insert(cacheKey, icon);
+        return icon;
     }
 
     QIcon brandMarkIcon(const AccentSpec &accent, const bool dark, const int sizePx)
     {
+        static QHash<QString, QIcon> cache;
+        const QString cacheKey = u"%1|%2|%3"_s.arg(accent.id, dark ? u"1"_s : u"0"_s, QString::number(sizePx));
+        if (const auto it = cache.constFind(cacheKey); it != cache.cend())
+            return *it;
+
         const QString arrowColor = dark ? u"#F4F4F5"_s : u"#111827"_s;
         const QString svg = u"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\">"
             "<circle cx=\"11.5\" cy=\"11.5\" r=\"6.5\" fill=\"none\" stroke=\"%1\" stroke-width=\"2.4\"/>"
@@ -1082,7 +1102,15 @@ QListWidget#commandPaletteList::item:selected {
             "</svg>"_s.arg(accent.base.name(), arrowColor);
 
         const QPixmap pixmap = renderSvgBytes(svg.toUtf8(), sizePx, false);
-        return pixmap.isNull() ? QIcon() : QIcon(pixmap);
+        if (pixmap.isNull())
+            return {};
+
+        if (cache.size() >= 32)
+            cache.clear();
+
+        QIcon icon(pixmap);
+        cache.insert(cacheKey, icon);
+        return icon;
     }
 
     void applyWindowTitleBarTheme([[maybe_unused]] QWidget *window, [[maybe_unused]] const bool dark)

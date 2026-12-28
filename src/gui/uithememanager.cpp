@@ -88,6 +88,10 @@ UIThemeManager::UIThemeManager()
     , m_modernThemeEnabledSetting {u"Appearance/ModernThemeEnabled"_s}
     , m_modernAccentSetting {u"Appearance/ModernAccent"_s}
     , m_compactRowDensitySetting {u"Appearance/CompactRowDensity"_s}
+    , m_modernThemeEnabled {m_modernThemeEnabledSetting.get(true)}
+    , m_modernDarkMode {colorScheme() != ColorScheme::Light}
+    , m_modernAccentId {m_modernAccentSetting.get(u"blurple"_s)}
+    , m_compactRowDensity {m_compactRowDensitySetting.get(false)}
 #if (defined(Q_OS_UNIX) && !defined(Q_OS_MACOS))
     , m_useSystemIcons {Preferences::instance()->useSystemIcons()}
 #endif
@@ -140,15 +144,25 @@ UIThemeManager::UIThemeManager()
         applyModernTheme();
     }
 
+#ifdef Q_OS_WIN
     qApp->installEventFilter(this);
+#endif
 }
 
 bool UIThemeManager::eventFilter(QObject *watched, QEvent *event)
 {
-    if (isModernThemeActive() && ((event->type() == QEvent::Show) || (event->type() == QEvent::WinIdChange)))
+    const QEvent::Type type = event->type();
+    if ((type == QEvent::Show) || (type == QEvent::WinIdChange))
     {
-        if (auto *widget = qobject_cast<QWidget *>(watched); widget && widget->isWindow())
-            ModernTheme::applyWindowTitleBarTheme(widget, isModernDarkMode());
+        if (isModernThemeActive())
+        {
+            if (auto *widget = qobject_cast<QWidget *>(watched); widget && widget->isWindow())
+            {
+                const Qt::WindowType wt = widget->windowType();
+                if ((wt == Qt::Window) || (wt == Qt::Dialog) || (wt == Qt::Tool))
+                    ModernTheme::applyWindowTitleBarTheme(widget, m_modernDarkMode);
+            }
+        }
     }
     return QObject::eventFilter(watched, event);
 }
@@ -169,13 +183,14 @@ void UIThemeManager::setColorScheme(const ColorScheme value)
         return;
 
     m_colorSchemeSetting = value;
+    m_modernDarkMode = (value != ColorScheme::Light);
 }
 
 void UIThemeManager::applyColorScheme() const
 {
     if (isModernThemeActive())
     {
-        qApp->styleHints()->setColorScheme(isModernDarkMode() ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
+        qApp->styleHints()->setColorScheme(m_modernDarkMode ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
         return;
     }
 
@@ -209,58 +224,53 @@ void UIThemeManager::setTrayIconStyle(const TrayIconStyle value)
 
 bool UIThemeManager::isModernThemeEnabled() const
 {
-    return m_modernThemeEnabledSetting.get(true);
+    return m_modernThemeEnabled;
 }
 
 void UIThemeManager::setModernThemeEnabled(const bool value)
 {
-    if (value == isModernThemeEnabled())
+    if (value == m_modernThemeEnabled)
         return;
 
+    m_modernThemeEnabled = value;
     m_modernThemeEnabledSetting = value;
 }
 
 bool UIThemeManager::isModernThemeActive() const
 {
-    return (!m_useCustomTheme && isModernThemeEnabled());
+    return (!m_useCustomTheme && m_modernThemeEnabled);
 }
 
 bool UIThemeManager::isModernDarkMode() const
 {
-    switch (colorScheme())
-    {
-    case ColorScheme::Light:
-        return false;
-    case ColorScheme::Dark:
-    case ColorScheme::System:
-    default:
-        return true;
-    }
+    return m_modernDarkMode;
 }
 
 QString UIThemeManager::modernAccentId() const
 {
-    return m_modernAccentSetting.get(u"blurple"_s);
+    return m_modernAccentId;
 }
 
 void UIThemeManager::setModernAccentId(const QString &value)
 {
-    if (value == modernAccentId())
+    if (value == m_modernAccentId)
         return;
 
+    m_modernAccentId = value;
     m_modernAccentSetting = value;
 }
 
 bool UIThemeManager::isCompactRowDensity() const
 {
-    return m_compactRowDensitySetting.get(false);
+    return m_compactRowDensity;
 }
 
 void UIThemeManager::setCompactRowDensity(const bool value)
 {
-    if (value == isCompactRowDensity())
+    if (value == m_compactRowDensity)
         return;
 
+    m_compactRowDensity = value;
     m_compactRowDensitySetting = value;
 }
 

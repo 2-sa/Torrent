@@ -102,6 +102,10 @@ private:
     SettingValue<bool> m_modernThemeEnabledSetting;
     SettingValue<QString> m_modernAccentSetting;
     SettingValue<bool> m_compactRowDensitySetting;
+    bool m_modernThemeEnabled = true;
+    bool m_modernDarkMode = true;
+    QString m_modernAccentId;
+    bool m_compactRowDensity = false;
 #if (defined(Q_OS_UNIX) && !defined(Q_OS_MACOS))
     const bool m_useSystemIcons;
 #endif
