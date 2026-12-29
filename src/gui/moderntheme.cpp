@@ -28,8 +28,11 @@
 
 #include "moderntheme.h"
 
+#include <QEvent>
 #include <QFile>
+#include <QGroupBox>
 #include <QHash>
+#include <QMouseEvent>
 #include <QPainter>
 #include <QPixmap>
 #include <QSvgRenderer>
@@ -741,59 +744,75 @@ QGroupBox {
     background-color: transparent;
     border: 1px solid @BORDER@;
     border-radius: 8px;
-    margin-top: 14px;
+    margin-top: 20px;
     padding: 12px 10px 10px 10px;
+    font-size: 12px;
     font-weight: 500;
     color: @TEXT1@;
 }
 QGroupBox::title {
     subcontrol-origin: margin;
-    margin: 0 10px;
-    padding: 0 6px;
+    subcontrol-position: top left;
+    margin: 0 8px;
+    padding: 0 4px;
     background-color: @PLANE1@;
     color: @TEXT_META@;
     font-size: 12px;
+    font-weight: 500;
 }
 QGroupBox#modernInlineCheckGroup,
 QGroupBox[modernNestedGroup="true"] {
     border: none;
     border-radius: 0px;
-    margin-top: 14px;
-    padding: 18px 0px 6px 0px;
+    margin-top: 20px;
+    padding: 8px 0px 6px 0px;
+    font-size: 12px;
+    font-weight: 500;
 }
 QGroupBox#modernInlineCheckGroup::title,
 QGroupBox[modernNestedGroup="true"]::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
     margin: 0px;
-    padding: 0px;
+    padding: 0px 4px;
     background-color: transparent;
     color: @TEXT2@;
+    font-size: 12px;
+    font-weight: 500;
 }
 OptionsDialog QGroupBox {
     background-color: transparent;
     border: none;
     border-top: 1px solid @BORDER@;
     border-radius: 0px;
-    margin-top: 16px;
-    padding: 20px 2px 8px 2px;
+    margin-top: 22px;
+    padding: 12px 2px 8px 2px;
+    font-size: 12px;
     font-weight: 600;
     color: @TEXT1@;
 }
 OptionsDialog QGroupBox::title {
     subcontrol-origin: margin;
+    subcontrol-position: top left;
     margin: 0px;
-    padding: 0px 6px 0px 0px;
+    padding: 0px 4px;
     background-color: @PLANE1@;
     color: @TEXT1@;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
 }
 OptionsDialog QGroupBox[modernNestedGroup="true"] {
     border: none;
-    margin-top: 12px;
-    padding: 20px 2px 6px 2px;
+    margin-top: 20px;
+    padding: 10px 2px 6px 2px;
+    font-size: 12px;
     font-weight: 500;
 }
 OptionsDialog QGroupBox[modernNestedGroup="true"]::title {
+    subcontrol-origin: margin;
+    subcontrol-position: top left;
+    margin: 0px;
+    padding: 0px 4px;
     color: @TEXT2@;
     font-size: 12px;
     font-weight: 500;
@@ -1133,6 +1152,153 @@ QListWidget#commandPaletteList::item:selected {
         // DWMWA_CAPTION_COLOR = 35, DWMWA_TEXT_COLOR = 36 (Win11)
         ::DwmSetWindowAttribute(hwnd, 35, &captionColor, sizeof(captionColor));
         ::DwmSetWindowAttribute(hwnd, 36, &textColor, sizeof(textColor));
+
+        // Mirror titlebar text reading order & alignment in RTL without flipping client DC coordinates
+        const bool isRtl = (window->layoutDirection() == Qt::RightToLeft);
+        const LONG_PTR exStyle = ::GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        const LONG_PTR rtlFlags = WS_EX_RTLREADING | WS_EX_RIGHT;
+        const LONG_PTR newExStyle = isRtl ? (exStyle | rtlFlags) : (exStyle & ~rtlFlags);
+        if (newExStyle != exStyle)
+        {
+            ::SetWindowLongPtrW(hwnd, GWL_EXSTYLE, newExStyle);
+            ::SetWindowPos(hwnd, nullptr, 0, 0, 0, 0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        }
 #endif
+    }
+
+    void installRtlGroupBoxFix(QWidget *root)
+    {
+        if (!root)
+            return;
+
+        class RtlCheckableGroupBoxFilter final : public QObject
+        {
+        public:
+            using QObject::QObject;
+
+        protected:
+            bool eventFilter(QObject *watched, QEvent *event) override
+            {
+                auto *box = qobject_cast<QGroupBox *>(watched);
+                if (!box || !box->isCheckable() || (box->layoutDirection() != Qt::RightToLeft))
+                    return false;
+
+                const int headerH = std::max(22, box->fontMetrics().height() + 4);
+
+                switch (event->type())
+                {
+                case QEvent::Paint:
+                {
+                    QPainter p(box);
+                    p.setRenderHint(QPainter::Antialiasing, true);
+
+                    const QPalette &pal = box->palette();
+                    const bool dark = (pal.color(QPalette::Window).lightness() < 128);
+                    const SurfaceTokens s = surfaceTokens(dark);
+                    const QColor accentColor = pal.color(QPalette::Highlight);
+                    const QColor accentFg = pal.color(QPalette::HighlightedText);
+
+                    const bool isNested = box->property("modernNestedGroup").toBool()
+                        || (box->objectName() == u"modernInlineCheckGroup"_s);
+
+                    const int indSize = 15;
+                    const int indX = box->width() - indSize - 2;
+                    const int indY = (headerH - indSize) / 2;
+                    const QRect indRect(indX, indY, indSize, indSize);
+
+                    QFont f = box->font();
+                    f.setWeight(isNested ? QFont::Medium : QFont::DemiBold);
+
+                    // Top hairline divider for top-level non-nested checkable sections
+                    if (!isNested && !box->isFlat())
+                    {
+                        const QString cleanTitle = box->title().remove(u'&');
+                        const int textW = QFontMetrics(f).horizontalAdvance(cleanTitle);
+                        const int lineEnd = indX - 9 - textW - 12;
+                        if (lineEnd > 4)
+                            p.fillRect(QRect(2, headerH / 2, lineEnd - 2, 1), s.border);
+                    }
+
+                    // Indicator box on leading (right) edge matching QCheckBox::indicator
+                    const bool checked = box->isChecked();
+                    const bool enabled = box->isEnabled();
+                    const bool hovered = box->property("_rtlGbHover").toBool() && enabled;
+                    QColor bg = !enabled ? s.plane1 : (checked ? accentColor : s.plane0);
+                    QColor bd = !enabled ? s.border : ((checked || hovered) ? accentColor : (dark ? QColor(0x52, 0x56, 0x66) : QColor(0x9C, 0xA3, 0xAF)));
+                    p.setPen(QPen(bd, 1.0));
+                    p.setBrush(bg);
+                    p.drawRoundedRect(QRectF(indRect).adjusted(0.5, 0.5, -0.5, -0.5), 4.0, 4.0);
+
+                    if (checked)
+                    {
+                        const QIcon checkIcon = tintedIcon(u"check"_s, enabled ? accentFg : s.textDim, 11);
+                        checkIcon.paint(&p, indRect.adjusted(2, 2, -2, -2), Qt::AlignCenter);
+                    }
+
+                    // Title text directly to the left of the leading checkbox (zero clipping)
+                    p.setFont(f);
+                    p.setPen(enabled ? (isNested ? s.textSecondary : s.textPrimary) : s.textDim);
+                    const QRect textRect(2, 0, std::max(0, indX - 9), headerH);
+                    p.drawText(textRect, Qt::AlignRight | Qt::AlignVCenter | Qt::TextHideMnemonic, box->title());
+                    return true;
+                }
+                case QEvent::MouseMove:
+                {
+                    const auto *me = static_cast<QMouseEvent *>(event);
+                    const bool over = (me->position().y() <= headerH);
+                    if (box->property("_rtlGbHover").toBool() != over)
+                    {
+                        box->setProperty("_rtlGbHover", over);
+                        box->update(0, 0, box->width(), headerH + 2);
+                    }
+                    return false;
+                }
+                case QEvent::Leave:
+                {
+                    if (box->property("_rtlGbHover").toBool())
+                    {
+                        box->setProperty("_rtlGbHover", false);
+                        box->update(0, 0, box->width(), headerH + 2);
+                    }
+                    return false;
+                }
+                case QEvent::MouseButtonPress:
+                {
+                    const auto *me = static_cast<QMouseEvent *>(event);
+                    if ((me->button() == Qt::LeftButton) && (me->position().y() <= headerH) && box->isEnabled())
+                    {
+                        box->setProperty("_rtlGbPressed", true);
+                        return true;
+                    }
+                    return false;
+                }
+                case QEvent::MouseButtonRelease:
+                {
+                    const auto *me = static_cast<QMouseEvent *>(event);
+                    const bool wasPressed = box->property("_rtlGbPressed").toBool();
+                    box->setProperty("_rtlGbPressed", false);
+                    if (wasPressed && (me->button() == Qt::LeftButton) && (me->position().y() <= headerH) && box->isEnabled())
+                    {
+                        box->setChecked(!box->isChecked());
+                        return true;
+                    }
+                    return false;
+                }
+                default:
+                    return false;
+                }
+            }
+        };
+
+        auto *filter = new RtlCheckableGroupBoxFilter(root);
+        for (QGroupBox *box : root->findChildren<QGroupBox *>())
+        {
+            if (box->isCheckable())
+            {
+                box->setMouseTracking(true);
+                box->installEventFilter(filter);
+            }
+        }
     }
 }

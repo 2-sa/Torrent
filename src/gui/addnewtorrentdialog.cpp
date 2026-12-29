@@ -1190,6 +1190,7 @@ void AddNewTorrentDialog::setupModernLayout()
     m_ui->AddNewTorrentDialogLayout->addWidget(footerFrame);
 
     setMinimumSize(460, 300);
+    ModernTheme::installRtlGroupBoxFix(this);
     setModernTabIndex(0);
     updateModernThemeAssets();
     connect(UIThemeManager::instance(), &UIThemeManager::themeChanged, this, &AddNewTorrentDialog::updateModernThemeAssets);

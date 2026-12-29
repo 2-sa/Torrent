@@ -82,4 +82,5 @@ namespace ModernTheme
     QIcon brandMarkIcon(const AccentSpec &accent, bool dark, int sizePx = 20);
 
     void applyWindowTitleBarTheme(QWidget *window, bool dark);
+    void installRtlGroupBoxFix(QWidget *root);
 }

@@ -2424,8 +2424,14 @@ void OptionsDialog::setupModernAppearanceControls()
     connect(m_comboRowDensity, qComboBoxCurrentIndexChanged, this, &ThisType::enableApplyButton);
 
     formLayout->addRow(m_checkModernTheme);
-    formLayout->addRow(tr("Accent color:"), m_comboModernAccent);
-    formLayout->addRow(tr("Row density:"), m_comboRowDensity);
+    auto *accentLbl = new QLabel(tr("Accent color:"), modernGroup);
+    accentLbl->setMinimumWidth(130);
+    accentLbl->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+    auto *densityLbl = new QLabel(tr("Row density:"), modernGroup);
+    densityLbl->setMinimumWidth(130);
+    densityLbl->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+    formLayout->addRow(accentLbl, m_comboModernAccent);
+    formLayout->addRow(densityLbl, m_comboRowDensity);
 
     const int insertIdx = interfaceLayout->indexOf(m_ui->checkUseCustomTheme);
     if (insertIdx >= 0)
@@ -2620,7 +2626,128 @@ void OptionsDialog::setupModernLayout()
             pb->setDefault(false);
             pb->setFixedHeight(28);
         }
+
+        // Enforce logical leading alignment on labels so English/untranslated text aligns properly in RTL
+        for (QLabel *lbl : page->findChildren<QLabel *>())
+        {
+            if (lbl->pixmap().isNull() && !(lbl->alignment() & Qt::AlignHCenter))
+            {
+                const Qt::Alignment vAlign = (lbl->alignment() & Qt::AlignVertical_Mask)
+                    ? (lbl->alignment() & Qt::AlignVertical_Mask)
+                    : Qt::AlignVCenter;
+                lbl->setAlignment(Qt::AlignLeading | vAlign);
+            }
+        }
+
+        // Prevent dead gaps in horizontal rows containing capped-width inputs without a trailing spacer
+        for (QHBoxLayout *hbox : page->findChildren<QHBoxLayout *>())
+        {
+            bool hasSpacer = false;
+            bool hasCappedInput = false;
+            bool hasExpandingView = false;
+            for (int idx = 0; idx < hbox->count(); ++idx)
+            {
+                QLayoutItem *item = hbox->itemAt(idx);
+                if (!item)
+                    continue;
+                if (item->spacerItem())
+                    hasSpacer = true;
+                if (QWidget *w = item->widget())
+                {
+                    if (qobject_cast<QLineEdit *>(w) || qobject_cast<FileSystemPathEdit *>(w)
+                        || qobject_cast<QComboBox *>(w) || qobject_cast<QAbstractSpinBox *>(w))
+                        hasCappedInput = true;
+                    if (qobject_cast<QPlainTextEdit *>(w) || qobject_cast<QTextEdit *>(w)
+                        || qobject_cast<QAbstractItemView *>(w))
+                        hasExpandingView = true;
+                }
+            }
+            if (hasCappedInput && !hasSpacer && !hasExpandingView)
+                hbox->addStretch(1);
+        }
     }
+
+    // Behavior tab: align Interface dropdown column uniformly
+    if (m_ui->labelLanguage)
+        m_ui->labelLanguage->setMinimumWidth(130);
+    if (m_ui->labelStyle)
+        m_ui->labelStyle->setMinimumWidth(130);
+    if (m_ui->labelColorScheme)
+        m_ui->labelColorScheme->setMinimumWidth(130);
+    if (m_ui->customThemeFilePath)
+        m_ui->customThemeFilePath->setFixedWidth(360);
+
+    // Downloads tab: eliminate dead gap between backup checkboxes and path pickers
+    if (m_ui->backupDirPathEdit)
+        m_ui->backupDirPathEdit->setFixedWidth(320);
+    if (m_ui->finishedBackupDirPathEdit)
+        m_ui->finishedBackupDirPathEdit->setFixedWidth(320);
+    if (m_ui->backupTorrentFileLayout)
+    {
+        m_ui->backupTorrentFileLayout->setHorizontalSpacing(10);
+        m_ui->backupTorrentFileLayout->setColumnStretch(0, 0);
+        m_ui->backupTorrentFileLayout->setColumnStretch(1, 0);
+        m_ui->backupTorrentFileLayout->setColumnStretch(2, 1);
+    }
+
+    // BitTorrent tab: align "then [Stop torrent]" to leading edge and group URL label + input
+    if (m_ui->labelRatioLimitAct)
+        m_ui->labelRatioLimitAct->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+    if (m_ui->textTrackersURL)
+        m_ui->textTrackersURL->setFixedWidth(360);
+    if (m_ui->horizontalLayout_21)
+        m_ui->horizontalLayout_21->setSpacing(8);
+    if (m_ui->labeltrackersFromURL)
+        m_ui->labeltrackersFromURL->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+
+#ifndef DISABLE_WEBUI
+    // WebUI tab: pair IP + Port tightly, pair HTTPS shield icons + labels + paths, and align Auth inputs
+    if (m_ui->textWebUIAddress)
+        m_ui->textWebUIAddress->setFixedWidth(200);
+    if (m_ui->horizontalLayout_2)
+    {
+        m_ui->horizontalLayout_2->setSpacing(8);
+        m_ui->horizontalLayout_2->insertSpacing(2, 16);
+    }
+    if (m_ui->lblSslCertStatus)
+        m_ui->lblSslCertStatus->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    if (m_ui->lblSslKeyStatus)
+        m_ui->lblSslKeyStatus->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+    if (m_ui->lblWebUICrt)
+        m_ui->lblWebUICrt->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+    if (m_ui->lblWebUIKey)
+        m_ui->lblWebUIKey->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+    if (m_ui->textWebUIHttpsCert)
+        m_ui->textWebUIHttpsCert->setFixedWidth(340);
+    if (m_ui->textWebUIHttpsKey)
+        m_ui->textWebUIHttpsKey->setFixedWidth(340);
+    if (m_ui->gridLayout_11)
+    {
+        m_ui->gridLayout_11->setHorizontalSpacing(8);
+        m_ui->gridLayout_11->setColumnStretch(0, 0);
+        m_ui->gridLayout_11->setColumnStretch(1, 0);
+        m_ui->gridLayout_11->setColumnStretch(2, 0);
+        m_ui->gridLayout_11->setColumnStretch(3, 1);
+    }
+    if (m_ui->lblWebUIUsername)
+        m_ui->lblWebUIUsername->setMinimumWidth(110);
+    if (m_ui->lblWebUIPassword)
+        m_ui->lblWebUIPassword->setMinimumWidth(110);
+    if (m_ui->textWebUIUsername)
+        m_ui->textWebUIUsername->setFixedWidth(280);
+    if (m_ui->textWebUIPassword)
+        m_ui->textWebUIPassword->setFixedWidth(280);
+    if (m_ui->gridLayoutUser)
+    {
+        m_ui->gridLayoutUser->setHorizontalSpacing(10);
+        m_ui->gridLayoutUser->setColumnStretch(0, 0);
+        m_ui->gridLayoutUser->setColumnStretch(1, 0);
+        m_ui->gridLayoutUser->setColumnStretch(2, 1);
+    }
+#endif
+
+    // Ensure checkable QGroupBox indicators render on the leading (right) edge in RTL
+    ModernTheme::installRtlGroupBoxFix(this);
 
     // Row 1: Primary 4 categories + live search input
     auto *topBar = new QFrame(this);
