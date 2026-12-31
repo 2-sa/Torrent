@@ -1284,10 +1284,10 @@ QComboBox::drop-down {
                 const bool isNested = m_box->property("modernNestedGroup").toBool()
                     || (m_box->objectName() == u"modernInlineCheckGroup"_s);
                 const bool checkable = m_box->isCheckable();
-                const int indSize = 15;
-                const int indX = checkable ? (width() - indSize - 2) : (width() - 2);
-                const int indY = (height() - indSize) / 2;
-                const QRect indRect(indX, indY, indSize, indSize);
+                const int indicatorSize = 15;
+                const int indicatorX = checkable ? (width() - indicatorSize - 2) : (width() - 2);
+                const int indicatorY = (height() - indicatorSize) / 2;
+                const QRect indicatorRect(indicatorX, indicatorY, indicatorSize, indicatorSize);
 
                 const bool checked = m_box->isChecked();
                 const bool enabled = m_box->isEnabled();
@@ -1301,12 +1301,12 @@ QComboBox::drop-down {
                         : ((checked || hovered) ? accentColor : (dark ? QColor(0x52, 0x56, 0x66) : QColor(0x9C, 0xA3, 0xAF)));
                     p.setPen(QPen(bd, 1.0));
                     p.setBrush(bg);
-                    p.drawRoundedRect(QRectF(indRect).adjusted(0.5, 0.5, -0.5, -0.5), 4.0, 4.0);
+                    p.drawRoundedRect(QRectF(indicatorRect).adjusted(0.5, 0.5, -0.5, -0.5), 4.0, 4.0);
 
                     if (checked)
                     {
                         const QIcon checkIcon = tintedIcon(u"check"_s, enabled ? accentFg : s.textDim, 11);
-                        checkIcon.paint(&p, indRect.adjusted(2, 2, -2, -2), Qt::AlignCenter);
+                        checkIcon.paint(&p, indicatorRect.adjusted(2, 2, -2, -2), Qt::AlignCenter);
                     }
                 }
 
@@ -1317,7 +1317,7 @@ QComboBox::drop-down {
                 const QString savedTitle = m_box->property("_rtlSavedTitle").toString();
                 const QString title = savedTitle.isEmpty() ? m_box->title() : savedTitle;
                 const int textW = QFontMetrics(f).horizontalAdvance(QString(title).remove(u'&'));
-                const int textRight = checkable ? (indX - 8) : (width() - 4);
+                const int textRight = checkable ? (indicatorX - 8) : (width() - 4);
                 const int textX = std::max(2, textRight - textW);
                 const QRect textRect(textX, 0, std::max(0, textRight - textX), height());
                 p.drawText(textRect, Qt::AlignRight | Qt::AlignVCenter | Qt::TextHideMnemonic | Qt::TextSingleLine, title);
