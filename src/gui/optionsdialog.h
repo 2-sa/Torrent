@@ -160,6 +160,7 @@ private:
     void setupModernAppearanceControls();
     void setupModernLayout();
     void fitProxyCredentialLayout();
+    void packModernSettingsLayout();
     void syncModernNavigation(int tabIndex);
     void selectModernCategory(int categoryIndex);
     void filterModernSettings(const QString &query);
