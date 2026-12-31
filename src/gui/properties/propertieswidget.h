@@ -110,6 +110,7 @@ private:
     void showContentFilterContextMenu();
     void setContentFilterPattern();
     void setupModernGeneralLayout();
+    void updateDetailsVisibility();
 
     Ui::PropertiesWidget *m_ui = nullptr;
     BitTorrent::Torrent *m_torrent = nullptr;

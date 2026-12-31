@@ -210,6 +210,8 @@ PropertiesWidget::PropertiesWidget(QWidget *parent)
 
     configure();
     connect(Preferences::instance(), &Preferences::changed, this, &PropertiesWidget::configure);
+
+    updateDetailsVisibility();
 }
 
 PropertiesWidget::~PropertiesWidget()
@@ -255,6 +257,7 @@ void PropertiesWidget::setVisibility(const bool visible)
         hSplitter->setSizes(sizes);
         setMaximumSize(maximumSize().width(), tabBarHeight);
         m_state = REDUCED;
+        updateDetailsVisibility();
         return;
     }
 
@@ -271,6 +274,7 @@ void PropertiesWidget::setVisibility(const bool visible)
         else
             hSplitter->setSizes({qMax(300, hSplitter->height() - 260), 260});
         m_state = VISIBLE;
+        updateDetailsVisibility();
         // Force refresh
         loadDynamicData();
     }
@@ -386,6 +390,7 @@ void PropertiesWidget::loadTorrentInfos(BitTorrent::Torrent *const torrent)
     m_piecesAvailability->setTorrent(m_torrent);
     m_trackerList->setTorrent(m_torrent);
     m_ui->filesList->setContentHandler(m_torrent);
+    updateDetailsVisibility();
     if (!m_torrent)
         return;
 
@@ -451,6 +456,7 @@ void PropertiesWidget::readSettings()
         m_tabBar->setCurrentIndex(-1);
         setVisibility(false);
     }
+    updateDetailsVisibility();
 }
 
 void PropertiesWidget::saveSettings()
@@ -460,7 +466,9 @@ void PropertiesWidget::saveSettings()
     // Splitter sizes
     auto *hSplitter = static_cast<QSplitter *>(parentWidget());
     QList<int> sizes;
-    if (m_state == VISIBLE)
+    if (!m_torrent && (m_slideSizes.size() == 2))
+        sizes = m_slideSizes;
+    else if (m_state == VISIBLE)
         sizes = hSplitter->sizes();
     else
         sizes = m_slideSizes;
@@ -766,6 +774,37 @@ void PropertiesWidget::editWebSeed()
     m_torrent->removeUrlSeeds({oldSeed});
     m_torrent->addUrlSeeds({newSeed});
     loadUrlSeeds();
+}
+
+void PropertiesWidget::updateDetailsVisibility()
+{
+    if (!UIThemeManager::instance()->isModernThemeActive())
+        return;
+
+    const bool hasTorrent = (m_torrent != nullptr);
+    auto *hSplitter = qobject_cast<QSplitter *>(parentWidget());
+
+    if (!hasTorrent)
+    {
+        if (hSplitter && isVisible() && (m_state == VISIBLE))
+        {
+            const QList<int> sizes = hSplitter->sizes();
+            if ((sizes.size() == 2) && (sizes.last() > 0))
+                m_slideSizes = sizes;
+        }
+        if (m_tabFrame)
+            m_tabFrame->setVisible(false);
+        m_ui->stackedProperties->setVisible(false);
+        hide();
+        return;
+    }
+
+    show();
+    if (m_tabFrame)
+        m_tabFrame->setVisible(true);
+    m_ui->stackedProperties->setVisible(m_state == VISIBLE);
+    if (hSplitter && (m_state == VISIBLE) && (m_slideSizes.size() == 2) && (m_slideSizes.last() > 0))
+        hSplitter->setSizes(m_slideSizes);
 }
 
 void PropertiesWidget::setupModernGeneralLayout()

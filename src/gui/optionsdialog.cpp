@@ -2751,6 +2751,22 @@ void OptionsDialog::setupModernLayout()
         m_ui->labelStyleHint->setVisible(false);
     }
 
+    // Keep the unencrypted-password note off the page; the password field tooltip holds it
+    if (m_ui->label_23 && m_ui->textProxyPassword)
+    {
+        if (!m_ui->label_23->text().isEmpty() && m_ui->textProxyPassword->toolTip().isEmpty())
+            m_ui->textProxyPassword->setToolTip(m_ui->label_23->text());
+        m_ui->label_23->setVisible(false);
+    }
+
+    // Keep the interface restart notice off the page
+    if (m_ui->labelRestartRequired && m_ui->comboLanguage)
+    {
+        if (!m_ui->labelRestartRequired->text().isEmpty() && m_ui->comboLanguage->toolTip().isEmpty())
+            m_ui->comboLanguage->setToolTip(m_ui->labelRestartRequired->text());
+        m_ui->labelRestartRequired->setVisible(false);
+    }
+
     // Hide legacy decorative speedometer pixmaps on the Speed page
     if (m_ui->labelGlobalRate)
         m_ui->labelGlobalRate->setVisible(false);
