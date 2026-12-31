@@ -56,6 +56,8 @@ TransferListFiltersWidget::TransferListFiltersWidget(QWidget *parent, TransferLi
 {
     const bool modernTheme = UIThemeManager::instance()->isModernThemeActive();
     setBackgroundRole(modernTheme ? QPalette::Window : QPalette::Base);
+    if (modernTheme)
+        setMinimumWidth(176);
 
     Preferences *const pref = Preferences::instance();
 

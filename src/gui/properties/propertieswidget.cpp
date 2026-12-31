@@ -32,10 +32,13 @@
 #include <QClipboard>
 #include <QDateTime>
 #include <QDebug>
+#include <QEvent>
 #include <QFontDatabase>
+#include <QFontMetrics>
 #include <QFuture>
 #include <QGridLayout>
 #include <QHBoxLayout>
+#include <QHeaderView>
 #include <QListWidgetItem>
 #include <QMenu>
 #include <QMessageBox>
@@ -60,6 +63,7 @@
 #include "gui/filterpatternformatmenu.h"
 #include "gui/lineedit.h"
 #include "gui/moderntheme.h"
+#include "gui/torrentcontentwidget.h"
 #include "gui/trackerlist/trackerlistwidget.h"
 #include "gui/uithememanager.h"
 #include "gui/utils.h"
@@ -70,6 +74,45 @@
 #include "proptabbar.h"
 #include "speedwidget.h"
 #include "ui_propertieswidget.h"
+
+namespace
+{
+    QString wrappedSavePath(const QString &path, const int width, const QFontMetrics &metrics)
+    {
+        if (path.isEmpty() || (width <= 0) || (metrics.horizontalAdvance(path) <= width))
+            return path;
+
+        QStringList lines;
+        QString line;
+        QString chunk;
+        const auto flushChunk = [&]()
+        {
+            if (chunk.isEmpty())
+                return;
+            if (line.isEmpty() || (metrics.horizontalAdvance(line + chunk) <= width))
+            {
+                line += chunk;
+            }
+            else
+            {
+                lines.append(line);
+                line = chunk;
+            }
+            chunk.clear();
+        };
+
+        for (const QChar ch : path)
+        {
+            chunk += ch;
+            if ((ch == u'\\') || (ch == u'/'))
+                flushChunk();
+        }
+        flushChunk();
+        if (!line.isEmpty())
+            lines.append(line);
+        return lines.join(u'\n');
+    }
+}
 
 PropertiesWidget::PropertiesWidget(QWidget *parent)
     : QWidget(parent)
@@ -174,6 +217,8 @@ PropertiesWidget::PropertiesWidget(QWidget *parent)
     if (modernTheme)
     {
         m_ui->scrollArea->setFrameShape(QFrame::NoFrame);
+        m_ui->scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        m_ui->scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         m_trackerList->setFrameShape(QFrame::NoFrame);
         m_peerList->setFrameShape(QFrame::NoFrame);
         m_ui->listWebSeeds->setFrameShape(QFrame::NoFrame);
@@ -208,6 +253,8 @@ PropertiesWidget::PropertiesWidget(QWidget *parent)
 
     configure();
     connect(Preferences::instance(), &Preferences::changed, this, &PropertiesWidget::configure);
+
+    updateDetailsVisibility();
 }
 
 PropertiesWidget::~PropertiesWidget()
@@ -253,6 +300,7 @@ void PropertiesWidget::setVisibility(const bool visible)
         hSplitter->setSizes(sizes);
         setMaximumSize(maximumSize().width(), tabBarHeight);
         m_state = REDUCED;
+        updateDetailsVisibility();
         return;
     }
 
@@ -269,6 +317,7 @@ void PropertiesWidget::setVisibility(const bool visible)
         else
             hSplitter->setSizes({qMax(300, hSplitter->height() - 260), 260});
         m_state = VISIBLE;
+        updateDetailsVisibility();
         // Force refresh
         loadDynamicData();
     }
@@ -277,7 +326,9 @@ void PropertiesWidget::setVisibility(const bool visible)
 void PropertiesWidget::clear()
 {
     qDebug("Clearing torrent properties");
+    m_savePath.clear();
     m_ui->labelSavePathVal->clear();
+    m_ui->labelSavePathVal->setToolTip({});
     m_ui->labelCreatedOnVal->clear();
     m_ui->labelTotalPiecesVal->clear();
     m_ui->labelPrivateVal->clear();
@@ -351,7 +402,39 @@ bool PropertiesWidget::isPanelExpanded() const
 void PropertiesWidget::updateSavePath(BitTorrent::Torrent *const torrent)
 {
     if (torrent == m_torrent)
-        m_ui->labelSavePathVal->setText(m_torrent->savePath().toString());
+    {
+        m_savePath = m_torrent->savePath().toString();
+        updateSavePathLabel();
+    }
+}
+
+void PropertiesWidget::updateSavePathLabel()
+{
+    if (m_updatingSavePathLabel)
+        return;
+
+    m_updatingSavePathLabel = true;
+    const int captionWidth = m_ui->labelSavePath->sizeHint().width();
+    const int available = m_ui->scrollArea->viewport()->width() - captionWidth - 48;
+    if (available > 0)
+        m_ui->labelSavePathVal->setMaximumWidth(available);
+    const int labelWidth = m_ui->labelSavePathVal->contentsRect().width();
+    const int width = (available > 0)
+        ? ((labelWidth > 0) ? qMin(labelWidth, available) : available)
+        : labelWidth;
+    m_ui->labelSavePathVal->setText(wrappedSavePath(m_savePath, width, m_ui->labelSavePathVal->fontMetrics()));
+    m_ui->labelSavePathVal->setToolTip(m_savePath);
+    m_updatingSavePathLabel = false;
+}
+
+bool PropertiesWidget::eventFilter(QObject *watched, QEvent *event)
+{
+    if ((event->type() == QEvent::Resize)
+        && ((watched == m_ui->labelSavePathVal) || (watched == m_ui->scrollArea->viewport())))
+    {
+        updateSavePathLabel();
+    }
+    return QWidget::eventFilter(watched, event);
 }
 
 void PropertiesWidget::showContentFilterContextMenu()
@@ -384,6 +467,7 @@ void PropertiesWidget::loadTorrentInfos(BitTorrent::Torrent *const torrent)
     m_piecesAvailability->setTorrent(m_torrent);
     m_trackerList->setTorrent(m_torrent);
     m_ui->filesList->setContentHandler(m_torrent);
+    updateDetailsVisibility();
     if (!m_torrent)
         return;
 
@@ -432,6 +516,14 @@ void PropertiesWidget::readSettings()
     const int currentTab = pref->getPropCurTab();
     const bool visible = pref->getPropVisible();
     m_ui->filesList->header()->restoreState(pref->getPropFileListState());
+    if (UIThemeManager::instance()->isModernThemeActive())
+    {
+        QHeaderView *fileHeader = m_ui->filesList->header();
+        fileHeader->setStretchLastSection(false);
+        if (m_ui->filesList->columnWidth(TorrentContentWidget::Name) < 220)
+            m_ui->filesList->setColumnWidth(TorrentContentWidget::Name, 280);
+        fileHeader->setSectionResizeMode(TorrentContentWidget::Name, QHeaderView::Stretch);
+    }
     if (visible)
     {
         m_tabBar->setCurrentIndex(currentTab);
@@ -441,6 +533,7 @@ void PropertiesWidget::readSettings()
         m_tabBar->setCurrentIndex(-1);
         setVisibility(false);
     }
+    updateDetailsVisibility();
 }
 
 void PropertiesWidget::saveSettings()
@@ -450,7 +543,9 @@ void PropertiesWidget::saveSettings()
     // Splitter sizes
     auto *hSplitter = static_cast<QSplitter *>(parentWidget());
     QList<int> sizes;
-    if (m_state == VISIBLE)
+    if (!m_torrent && (m_slideSizes.size() == 2))
+        sizes = m_slideSizes;
+    else if (m_state == VISIBLE)
         sizes = hSplitter->sizes();
     else
         sizes = m_slideSizes;
@@ -758,6 +853,37 @@ void PropertiesWidget::editWebSeed()
     loadUrlSeeds();
 }
 
+void PropertiesWidget::updateDetailsVisibility()
+{
+    if (!UIThemeManager::instance()->isModernThemeActive())
+        return;
+
+    const bool hasTorrent = (m_torrent != nullptr);
+    auto *hSplitter = qobject_cast<QSplitter *>(parentWidget());
+
+    if (!hasTorrent)
+    {
+        if (hSplitter && isVisible() && (m_state == VISIBLE))
+        {
+            const QList<int> sizes = hSplitter->sizes();
+            if ((sizes.size() == 2) && (sizes.last() > 0))
+                m_slideSizes = sizes;
+        }
+        if (m_tabFrame)
+            m_tabFrame->setVisible(false);
+        m_ui->stackedProperties->setVisible(false);
+        hide();
+        return;
+    }
+
+    show();
+    if (m_tabFrame)
+        m_tabFrame->setVisible(true);
+    m_ui->stackedProperties->setVisible(m_state == VISIBLE);
+    if (hSplitter && (m_state == VISIBLE) && (m_slideSizes.size() == 2) && (m_slideSizes.last() > 0))
+        hSplitter->setSizes(m_slideSizes);
+}
+
 void PropertiesWidget::setupModernGeneralLayout()
 {
     m_ui->verticalLayout_2->setContentsMargins(14, 8, 14, 12);
@@ -795,7 +921,7 @@ void PropertiesWidget::setupModernGeneralLayout()
     metricsLayout->setContentsMargins(0, 10, 0, 10);
     metricsLayout->setSpacing(20);
 
-    const auto addMetricColumn = [metricsFrame, metricsLayout, &styleHeading, &styleValue](
+    const auto addMetricColumn = [metricsLayout, &styleHeading, &styleValue](
         QLabel *caption, QLabel *primaryVal, const char *primaryProp, QLabel *sub1, QLabel *sub2 = nullptr)
     {
         auto *col = new QVBoxLayout;
@@ -828,23 +954,54 @@ void PropertiesWidget::setupModernGeneralLayout()
     infoGrid->setHorizontalSpacing(12);
     infoGrid->setVerticalSpacing(6);
 
-    const auto addPair = [infoGrid, &styleHeading, &styleValue](const int row, const int colPair, QLabel *k, QLabel *v)
+    const Qt::Alignment valueAlign = (layoutDirection() == Qt::RightToLeft)
+        ? (Qt::AlignRight | Qt::AlignAbsolute | Qt::AlignVCenter)
+        : (Qt::AlignLeft | Qt::AlignAbsolute | Qt::AlignVCenter);
+
+    const auto addPair = [infoGrid, &styleHeading, valueAlign](const int row, const int colPair, QLabel *k, QLabel *v)
     {
         styleHeading(k);
-        styleValue(v);
+        k->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
+        v->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        v->setAlignment(valueAlign);
         const int baseCol = colPair * 3;
         infoGrid->addWidget(k, row, baseCol);
         infoGrid->addWidget(v, row, baseCol + 1);
     };
 
     m_ui->labelSavePathVal->setFont(monoFont);
-    addPair(0, 0, m_ui->labelSavePath, m_ui->labelSavePathVal);
-    addPair(0, 1, m_ui->labelTotalSize, m_ui->labelTotalSizeVal);
-    addPair(1, 0, m_ui->labelTotalPieces, m_ui->labelTotalPiecesVal);
-    addPair(1, 1, m_ui->labelAddedOn, m_ui->labelAddedOnVal);
-    addPair(2, 0, m_ui->labelCompletedOn, m_ui->labelCompletedOnVal);
-    addPair(2, 1, m_ui->labelDlLimit, m_ui->labelDlLimitVal);
-    addPair(3, 0, m_ui->labelUpLimit, m_ui->labelUpLimitVal);
+    m_ui->labelSavePathVal->setLayoutDirection(Qt::LeftToRight);
+    m_ui->labelSavePathVal->setAlignment(valueAlign);
+    m_ui->labelSavePathVal->setWordWrap(false);
+    m_ui->labelSavePathVal->setMinimumWidth(0);
+    m_ui->labelSavePathVal->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    m_ui->labelSavePathVal->installEventFilter(this);
+    m_ui->scrollArea->viewport()->installEventFilter(this);
+    styleHeading(m_ui->labelSavePath);
+    m_ui->labelSavePath->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+    m_ui->labelSavePath->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
+    m_ui->labelSavePathVal->setAlignment(valueAlign);
+    // Full-width row so the path stays on one line whenever it fits.
+    infoGrid->addWidget(m_ui->labelSavePath, 0, 0);
+    infoGrid->addWidget(m_ui->labelSavePathVal, 0, 1, 1, 4);
+
+    const auto keepValueOrder = [valueAlign](QLabel *lbl)
+    {
+        lbl->setLayoutDirection(Qt::LeftToRight);
+        lbl->setAlignment(valueAlign);
+    };
+    addPair(1, 0, m_ui->labelTotalSize, m_ui->labelTotalSizeVal);
+    addPair(1, 1, m_ui->labelTotalPieces, m_ui->labelTotalPiecesVal);
+    addPair(2, 0, m_ui->labelAddedOn, m_ui->labelAddedOnVal);
+    addPair(2, 1, m_ui->labelCompletedOn, m_ui->labelCompletedOnVal);
+    addPair(3, 0, m_ui->labelDlLimit, m_ui->labelDlLimitVal);
+    addPair(3, 1, m_ui->labelUpLimit, m_ui->labelUpLimitVal);
+    keepValueOrder(m_ui->labelTotalSizeVal);
+    keepValueOrder(m_ui->labelTotalPiecesVal);
+    keepValueOrder(m_ui->labelAddedOnVal);
+    keepValueOrder(m_ui->labelCompletedOnVal);
+    keepValueOrder(m_ui->labelDlLimitVal);
+    keepValueOrder(m_ui->labelUpLimitVal);
     infoGrid->setColumnMinimumWidth(2, 24);
     infoGrid->setColumnStretch(1, 1);
     infoGrid->setColumnStretch(4, 1);

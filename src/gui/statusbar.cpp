@@ -125,7 +125,10 @@ StatusBar::StatusBar(QWidget *parent)
     m_lastExternalIPsLbl->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
     m_lastExternalIPsSeparator = createSeparator(this);
 
-    const bool isDHTVisible = session->isDHTEnabled();
+    // The modern status bar hides the DHT node count. It is jargon, and the
+    // user cannot act on that number from this label.
+    const bool isDHTVisible = session->isDHTEnabled()
+        && !UIThemeManager::instance()->isModernThemeActive();
     m_DHTLbl = new QLabel(tr("DHT: %1 nodes").arg(0), this);
     m_DHTLbl->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
     m_DHTLbl->setVisible(isDHTVisible);
@@ -221,7 +224,9 @@ void StatusBar::updateConnectionStatus()
 
 void StatusBar::updateDHTNodesNumber()
 {
-    if (BitTorrent::Session::instance()->isDHTEnabled())
+    const bool showDHTNodes = BitTorrent::Session::instance()->isDHTEnabled()
+        && !UIThemeManager::instance()->isModernThemeActive();
+    if (showDHTNodes)
     {
         m_DHTLbl->setVisible(true);
         m_DHTSeparator->setVisible(true);

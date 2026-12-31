@@ -48,15 +48,18 @@
 #include <QFileDialog>
 #include <QFormLayout>
 #include <QFrame>
+#include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QLayout>
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPixmap>
 #include <QRadioButton>
 #include <QScrollArea>
 #include <QShortcut>
+#include <QSpacerItem>
 #include <QStyle>
 #include <QStyleFactory>
 #include <QSystemTrayIcon>
@@ -1741,6 +1744,12 @@ void OptionsDialog::showEvent(QShowEvent *e)
     QDialog::showEvent(e);
 
     loadSplitterState();
+    if (m_modernLayoutActive)
+    {
+        fitProxyCredentialLayout();
+        packModernSettingsLayout();
+    }
+    Utils::Gui::constrainToScreen(this);
 }
 
 void OptionsDialog::saveOptions() const
@@ -2473,9 +2482,49 @@ namespace
         return 0;
     }
 
+    void expandPathEditor(FileSystemPathEdit *pathEdit, const int width = 460)
+    {
+        if (!pathEdit)
+            return;
+
+        // The path field must fill its control. A leading alignment on the
+        // inner row leaves the editor at its size hint and clips the path.
+        pathEdit->setFixedWidth(width);
+        auto *layout = qobject_cast<QBoxLayout *>(pathEdit->layout());
+        if (!layout)
+            return;
+
+        layout->setAlignment(Qt::Alignment());
+        for (int idx = 0; idx < layout->count(); ++idx)
+        {
+            QWidget *widget = layout->itemAt(idx)->widget();
+            if (!widget)
+                continue;
+            if (qobject_cast<QToolButton *>(widget))
+            {
+                layout->setStretch(idx, 0);
+                continue;
+            }
+            layout->setStretch(idx, 1);
+            widget->setMinimumWidth(0);
+            widget->setMaximumWidth(QWIDGETSIZE_MAX);
+            widget->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+            // Paths are left-to-right. Keep the start of the path visible.
+            widget->setLayoutDirection(Qt::LeftToRight);
+            if (auto *lineEdit = qobject_cast<QLineEdit *>(widget))
+            {
+                lineEdit->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+                // A long path leaves the cursor at the end, which hides the drive letter.
+                lineEdit->setCursorPosition(0);
+            }
+        }
+    }
+
     bool groupBoxMatchesQuery(const QGroupBox *box, const QString &query)
     {
-        if (box->title().contains(query, Qt::CaseInsensitive))
+        const QString savedTitle = box->property("_rtlSavedTitle").toString();
+        const QString title = savedTitle.isEmpty() ? box->title() : savedTitle;
+        if (title.contains(query, Qt::CaseInsensitive))
             return true;
 
         for (const QLabel *lbl : box->findChildren<QLabel *>())
@@ -2490,11 +2539,200 @@ namespace
         }
         for (const QGroupBox *childBox : box->findChildren<QGroupBox *>())
         {
-            if (childBox->title().contains(query, Qt::CaseInsensitive))
+            const QString savedChildTitle = childBox->property("_rtlSavedTitle").toString();
+            const QString childTitle = savedChildTitle.isEmpty() ? childBox->title() : savedChildTitle;
+            if (childTitle.contains(query, Qt::CaseInsensitive))
                 return true;
         }
         return false;
     }
+}
+
+void OptionsDialog::fitProxyCredentialLayout()
+{
+    // Pack credential labels against their fields. A stretched grid otherwise
+    // centers the labels and pushes the fields to the far edge.
+    if (m_ui->textProxyUsername)
+        m_ui->textProxyUsername->setFixedWidth(280);
+    if (m_ui->textProxyPassword)
+        m_ui->textProxyPassword->setFixedWidth(280);
+
+    const auto fitProxyLabel = [](QLabel *label)
+    {
+        if (!label)
+            return;
+        label->setAlignment(Qt::AlignTrailing | Qt::AlignVCenter);
+        label->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+        label->setFixedWidth(label->fontMetrics().horizontalAdvance(label->text()) + 8);
+    };
+    fitProxyLabel(m_ui->lblProxyUsername);
+    fitProxyLabel(m_ui->lblProxyPassword);
+
+    if (!m_ui->gridLayout_12)
+        return;
+
+    m_ui->gridLayout_12->setHorizontalSpacing(10);
+    m_ui->gridLayout_12->setColumnStretch(0, 0);
+    m_ui->gridLayout_12->setColumnStretch(1, 0);
+    m_ui->gridLayout_12->setAlignment(Qt::AlignLeading | Qt::AlignTop);
+    if (m_ui->lblProxyUsername)
+        m_ui->gridLayout_12->setAlignment(m_ui->lblProxyUsername, Qt::AlignTrailing | Qt::AlignVCenter);
+    if (m_ui->lblProxyPassword)
+        m_ui->gridLayout_12->setAlignment(m_ui->lblProxyPassword, Qt::AlignTrailing | Qt::AlignVCenter);
+    if (m_ui->textProxyUsername)
+        m_ui->gridLayout_12->setAlignment(m_ui->textProxyUsername, Qt::AlignLeading | Qt::AlignVCenter);
+    if (m_ui->textProxyPassword)
+        m_ui->gridLayout_12->setAlignment(m_ui->textProxyPassword, Qt::AlignLeading | Qt::AlignVCenter);
+
+#ifndef DISABLE_WEBUI
+    if (m_ui->textWebUIUsername)
+        m_ui->textWebUIUsername->setFixedWidth(280);
+    if (m_ui->textWebUIPassword)
+        m_ui->textWebUIPassword->setFixedWidth(280);
+    fitProxyLabel(m_ui->lblWebUIUsername);
+    fitProxyLabel(m_ui->lblWebUIPassword);
+    if (m_ui->gridLayoutUser)
+    {
+        m_ui->gridLayoutUser->setHorizontalSpacing(10);
+        m_ui->gridLayoutUser->setColumnStretch(0, 0);
+        m_ui->gridLayoutUser->setColumnStretch(1, 0);
+        m_ui->gridLayoutUser->setAlignment(Qt::AlignLeading | Qt::AlignTop);
+        if (m_ui->lblWebUIUsername)
+            m_ui->gridLayoutUser->setAlignment(m_ui->lblWebUIUsername, Qt::AlignTrailing | Qt::AlignVCenter);
+        if (m_ui->lblWebUIPassword)
+            m_ui->gridLayoutUser->setAlignment(m_ui->lblWebUIPassword, Qt::AlignTrailing | Qt::AlignVCenter);
+        if (m_ui->textWebUIUsername)
+            m_ui->gridLayoutUser->setAlignment(m_ui->textWebUIUsername, Qt::AlignLeading | Qt::AlignVCenter);
+        if (m_ui->textWebUIPassword)
+            m_ui->gridLayoutUser->setAlignment(m_ui->textWebUIPassword, Qt::AlignLeading | Qt::AlignVCenter);
+    }
+#endif
+}
+
+void OptionsDialog::packModernSettingsLayout()
+{
+    if (!m_modernLayoutActive)
+        return;
+
+    for (int pageIdx = 0; pageIdx < m_ui->tabOption->count(); ++pageIdx)
+    {
+        QWidget *page = m_ui->tabOption->widget(pageIdx);
+        if (!page || (pageIdx == TAB_ADVANCED))
+            continue;
+
+        for (QLabel *label : page->findChildren<QLabel *>())
+        {
+            if (!label->wordWrap() && label->pixmap().isNull() && !label->text().isEmpty()
+                && !label->text().contains(u'<'))
+            {
+                label->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+                label->setFixedWidth(label->fontMetrics().horizontalAdvance(label->text()) + 8);
+            }
+        }
+
+        for (QGridLayout *grid : page->findChildren<QGridLayout *>())
+        {
+            grid->setHorizontalSpacing(10);
+            for (int col = 0; col < grid->columnCount(); ++col)
+                grid->setColumnStretch(col, 0);
+            grid->setAlignment(Qt::AlignLeading | Qt::AlignTop);
+            for (int idx = 0; idx < grid->count(); ++idx)
+            {
+                QLayoutItem *item = grid->itemAt(idx);
+                QWidget *widget = item ? item->widget() : nullptr;
+                if (!widget)
+                    continue;
+
+                // A shared label column is as wide as its longest label.
+                // Keep the shorter label or checkbox beside its field.
+                int row = 0;
+                int column = 0;
+                int rowSpan = 0;
+                int columnSpan = 0;
+                grid->getItemPosition(idx, &row, &column, &rowSpan, &columnSpan);
+                bool fieldFollows = false;
+                if (qobject_cast<QLabel *>(widget) || qobject_cast<QCheckBox *>(widget))
+                {
+                    for (int otherIdx = 0; otherIdx < grid->count(); ++otherIdx)
+                    {
+                        int otherRow = 0;
+                        int otherColumn = 0;
+                        int otherRowSpan = 0;
+                        int otherColumnSpan = 0;
+                        grid->getItemPosition(otherIdx, &otherRow, &otherColumn, &otherRowSpan, &otherColumnSpan);
+                        QLayoutItem *otherItem = grid->itemAt(otherIdx);
+                        if ((otherRow == row) && (otherColumn >= (column + columnSpan))
+                            && otherItem && (otherItem->widget() || otherItem->layout()))
+                        {
+                            fieldFollows = true;
+                            break;
+                        }
+                    }
+                }
+                const Qt::Alignment horizontal = fieldFollows ? Qt::AlignTrailing : Qt::AlignLeading;
+                grid->setAlignment(widget, horizontal | Qt::AlignVCenter);
+            }
+        }
+
+        for (QHBoxLayout *hbox : page->findChildren<QHBoxLayout *>())
+        {
+            if (qobject_cast<FileSystemPathEdit *>(hbox->parentWidget()))
+                continue;
+
+            bool hasCappedInput = false;
+            bool hasExpandingView = false;
+            QList<QLayoutItem *> expandingSpacers;
+            for (int idx = hbox->count() - 1; idx >= 0; --idx)
+            {
+                QLayoutItem *item = hbox->itemAt(idx);
+                if (!item)
+                    continue;
+                if (QSpacerItem *spacer = item->spacerItem())
+                {
+                    if (spacer->expandingDirections() & Qt::Horizontal)
+                        expandingSpacers.prepend(hbox->takeAt(idx));
+                    continue;
+                }
+                if (QWidget *widget = item->widget())
+                {
+                    if (qobject_cast<FileSystemPathEdit *>(widget))
+                    {
+                        hbox->setStretch(idx, 1);
+                        hasExpandingView = true;
+                    }
+                    else
+                    {
+                        hbox->setStretch(idx, 0);
+                    }
+                    if (qobject_cast<QLineEdit *>(widget)
+                        || qobject_cast<QComboBox *>(widget) || qobject_cast<QAbstractSpinBox *>(widget))
+                    {
+                        hasCappedInput = true;
+                    }
+                    if (qobject_cast<QPlainTextEdit *>(widget) || qobject_cast<QTextEdit *>(widget)
+                        || qobject_cast<QAbstractItemView *>(widget))
+                    {
+                        hasExpandingView = true;
+                    }
+                }
+            }
+            for (QLayoutItem *spacer : expandingSpacers)
+                hbox->addItem(spacer);
+            if (hasCappedInput && expandingSpacers.isEmpty() && !hasExpandingView)
+                hbox->addStretch(1);
+            hbox->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        }
+    }
+
+    fitProxyCredentialLayout();
+
+    for (FileSystemPathEdit *pathEdit : findChildren<FileSystemPathEdit *>())
+        expandPathEditor(pathEdit);
+
+    // These two paths are longer than the other path fields, and their labels
+    // leave enough room for a wider control without a horizontal scrollbar.
+    expandPathEditor(m_ui->textSavePath, 494);
+    expandPathEditor(m_ui->textDownloadPath, 494);
 }
 
 void OptionsDialog::setupModernLayout()
@@ -2511,6 +2749,22 @@ void OptionsDialog::setupModernLayout()
         if (!m_ui->labelStyleHint->text().isEmpty())
             m_ui->comboStyle->setToolTip(m_ui->labelStyleHint->text());
         m_ui->labelStyleHint->setVisible(false);
+    }
+
+    // Keep the unencrypted-password note off the page; the password field tooltip holds it
+    if (m_ui->label_23 && m_ui->textProxyPassword)
+    {
+        if (!m_ui->label_23->text().isEmpty() && m_ui->textProxyPassword->toolTip().isEmpty())
+            m_ui->textProxyPassword->setToolTip(m_ui->label_23->text());
+        m_ui->label_23->setVisible(false);
+    }
+
+    // Keep the interface restart notice off the page
+    if (m_ui->labelRestartRequired && m_ui->comboLanguage)
+    {
+        if (!m_ui->labelRestartRequired->text().isEmpty() && m_ui->comboLanguage->toolTip().isEmpty())
+            m_ui->comboLanguage->setToolTip(m_ui->labelRestartRequired->text());
+        m_ui->labelRestartRequired->setVisible(false);
     }
 
     // Hide legacy decorative speedometer pixmaps on the Speed page
@@ -2570,9 +2824,15 @@ void OptionsDialog::setupModernLayout()
             if (cb->parentWidget() && qobject_cast<FileSystemPathEdit *>(cb->parentWidget()))
                 continue;
             cb->setFixedHeight(28);
-            cb->setMinimumWidth(200);
-            cb->setMaximumWidth(240);
-            cb->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+            int contentWidth = 96;
+            for (int itemIdx = 0; itemIdx < cb->count(); ++itemIdx)
+            {
+                contentWidth = std::max(contentWidth
+                    , cb->fontMetrics().horizontalAdvance(cb->itemText(itemIdx)) + 52);
+            }
+            cb->setFixedWidth(std::clamp(contentWidth, 96, 480));
+            if (cb->view())
+                cb->view()->setMinimumWidth(cb->width());
         }
 
         for (QSpinBox *sb : page->findChildren<QSpinBox *>())
@@ -2601,7 +2861,7 @@ void OptionsDialog::setupModernLayout()
 
         for (FileSystemPathEdit *pathEdit : page->findChildren<FileSystemPathEdit *>())
         {
-            pathEdit->setMaximumWidth(400);
+            expandPathEditor(pathEdit);
             for (QLineEdit *innerEdit : pathEdit->findChildren<QLineEdit *>())
                 innerEdit->setFixedHeight(28);
             for (QToolButton *innerBtn : pathEdit->findChildren<QToolButton *>())
@@ -2618,6 +2878,26 @@ void OptionsDialog::setupModernLayout()
                 le->setMaximumWidth(340);
             if (le->minimumWidth() < 180)
                 le->setMinimumWidth(200);
+            const int fieldWidth = std::clamp(std::max(le->minimumWidth(), le->sizeHint().width())
+                , le->minimumWidth(), le->maximumWidth());
+            le->setFixedWidth(fieldWidth);
+        }
+
+        for (QCheckBox *cb : page->findChildren<QCheckBox *>())
+        {
+            cb->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+        }
+        for (QRadioButton *rb : page->findChildren<QRadioButton *>())
+        {
+            rb->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+        }
+
+        for (QGridLayout *grid : page->findChildren<QGridLayout *>())
+        {
+            grid->setHorizontalSpacing(10);
+            for (int col = 0; col < grid->columnCount(); ++col)
+                grid->setColumnStretch(col, 0);
+            grid->setAlignment(Qt::AlignLeading | Qt::AlignTop);
         }
 
         for (QPushButton *pb : page->findChildren<QPushButton *>())
@@ -2636,25 +2916,44 @@ void OptionsDialog::setupModernLayout()
                     ? (lbl->alignment() & Qt::AlignVertical_Mask)
                     : Qt::AlignVCenter;
                 lbl->setAlignment(Qt::AlignLeading | vAlign);
+                if (lbl->wordWrap())
+                    continue;
+                lbl->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
             }
         }
 
-        // Prevent dead gaps in horizontal rows containing capped-width inputs without a trailing spacer
+        // Keep labels and fields together. Extra space belongs after the row.
         for (QHBoxLayout *hbox : page->findChildren<QHBoxLayout *>())
         {
-            bool hasSpacer = false;
+            if (qobject_cast<FileSystemPathEdit *>(hbox->parentWidget()))
+                continue;
+
             bool hasCappedInput = false;
             bool hasExpandingView = false;
-            for (int idx = 0; idx < hbox->count(); ++idx)
+            QList<QLayoutItem *> expandingSpacers;
+            for (int idx = hbox->count() - 1; idx >= 0; --idx)
             {
                 QLayoutItem *item = hbox->itemAt(idx);
                 if (!item)
                     continue;
-                if (item->spacerItem())
-                    hasSpacer = true;
+                if (QSpacerItem *spacer = item->spacerItem())
+                {
+                    if (spacer->expandingDirections() & Qt::Horizontal)
+                        expandingSpacers.prepend(hbox->takeAt(idx));
+                    continue;
+                }
                 if (QWidget *w = item->widget())
                 {
-                    if (qobject_cast<QLineEdit *>(w) || qobject_cast<FileSystemPathEdit *>(w)
+                    if (qobject_cast<FileSystemPathEdit *>(w))
+                    {
+                        hbox->setStretch(idx, 1);
+                        hasExpandingView = true;
+                    }
+                    else
+                    {
+                        hbox->setStretch(idx, 0);
+                    }
+                    if (qobject_cast<QLineEdit *>(w)
                         || qobject_cast<QComboBox *>(w) || qobject_cast<QAbstractSpinBox *>(w))
                         hasCappedInput = true;
                     if (qobject_cast<QPlainTextEdit *>(w) || qobject_cast<QTextEdit *>(w)
@@ -2662,8 +2961,11 @@ void OptionsDialog::setupModernLayout()
                         hasExpandingView = true;
                 }
             }
-            if (hasCappedInput && !hasSpacer && !hasExpandingView)
+            for (QLayoutItem *spacer : expandingSpacers)
+                hbox->addItem(spacer);
+            if (hasCappedInput && expandingSpacers.isEmpty() && !hasExpandingView)
                 hbox->addStretch(1);
+            hbox->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
         }
     }
 
@@ -2676,6 +2978,10 @@ void OptionsDialog::setupModernLayout()
         m_ui->labelColorScheme->setMinimumWidth(130);
     if (m_ui->customThemeFilePath)
         m_ui->customThemeFilePath->setFixedWidth(360);
+    if (m_ui->textSavePath)
+        m_ui->textSavePath->setFixedWidth(380);
+    if (m_ui->textDownloadPath)
+        m_ui->textDownloadPath->setFixedWidth(380);
 
     // Downloads tab: eliminate dead gap between backup checkboxes and path pickers
     if (m_ui->backupDirPathEdit)
@@ -2705,10 +3011,7 @@ void OptionsDialog::setupModernLayout()
     if (m_ui->textWebUIAddress)
         m_ui->textWebUIAddress->setFixedWidth(200);
     if (m_ui->horizontalLayout_2)
-    {
         m_ui->horizontalLayout_2->setSpacing(8);
-        m_ui->horizontalLayout_2->insertSpacing(2, 16);
-    }
     if (m_ui->lblSslCertStatus)
         m_ui->lblSslCertStatus->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
     if (m_ui->lblSslKeyStatus)
@@ -2746,7 +3049,14 @@ void OptionsDialog::setupModernLayout()
     }
 #endif
 
-    // Ensure checkable QGroupBox indicators render on the leading (right) edge in RTL
+    if (m_ui->textProxyIP)
+        m_ui->textProxyIP->setFixedWidth(240);
+    if (m_ui->textI2PHost)
+        m_ui->textI2PHost->setFixedWidth(240);
+    fitProxyCredentialLayout();
+    packModernSettingsLayout();
+
+    // Ensure QGroupBox titles and indicators render on the leading edge in RTL
     ModernTheme::installRtlGroupBoxFix(this);
 
     // Row 1: Primary 4 categories + live search input
@@ -2762,7 +3072,7 @@ void OptionsDialog::setupModernLayout()
     {
         QString title;
         if (categories[i].titleTabIndex == -1)
-            title = QCoreApplication::translate("PropertiesWidget", "General");
+            title = QCoreApplication::translate("PropTabBar", "General");
         else if (categories[i].titleTabIndex == -2)
             title = m_ui->tabSelection->item(TAB_SEARCH)->text() + u" / "_s + m_ui->tabSelection->item(TAB_RSS)->text();
         else

@@ -40,6 +40,7 @@
 #include <QApplication>
 #include <QDesktopServices>
 #include <QGroupBox>
+#include <QGuiApplication>
 #include <QPixmap>
 #include <QPixmapCache>
 #include <QPoint>
@@ -205,6 +206,43 @@ QPoint Utils::Gui::screenCenter(const QWidget *w)
 
     r = screen->availableGeometry();
     return {(r.x() + (r.width() - w->frameSize().width()) / 2), (r.y() + (r.height() - w->frameSize().height()) / 2)};
+}
+
+void Utils::Gui::constrainToScreen(QWidget *window)
+{
+    if (!window || !window->isWindow() || window->isMaximized() || window->isFullScreen())
+        return;
+
+    const QScreen *scr = window->screen();
+    if (!scr)
+        scr = QGuiApplication::primaryScreen();
+    if (!scr)
+        return;
+
+    const QRect avail = scr->availableGeometry();
+    const QRect frame = window->frameGeometry();
+    const int framePadW = qMax(0, frame.width() - window->width());
+    const int framePadH = qMax(0, frame.height() - window->height());
+    const int maxW = qMax(1, avail.width() - framePadW);
+    const int maxH = qMax(1, avail.height() - framePadH);
+    const int newW = qMin(window->width(), maxW);
+    const int newH = qMin(window->height(), maxH);
+    if ((newW != window->width()) || (newH != window->height()))
+        window->resize(newW, newH);
+
+    const QRect fitted = window->frameGeometry();
+    int x = fitted.x();
+    int y = fitted.y();
+    if ((x + fitted.width() - 1) > avail.right())
+        x = avail.right() - fitted.width() + 1;
+    if ((y + fitted.height() - 1) > avail.bottom())
+        y = avail.bottom() - fitted.height() + 1;
+    if (x < avail.left())
+        x = avail.left();
+    if (y < avail.top())
+        y = avail.top();
+    if ((x != fitted.x()) || (y != fitted.y()))
+        window->move(window->pos() + QPoint(x - fitted.x(), y - fitted.y()));
 }
 
 // Open the given path with an appropriate application

@@ -8,13 +8,13 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-27-options-dialog-option-b-design.md`
 
----
+## Task 1: Modern Theme QSS Rules for OptionsDialog Option B
 
-### Task 1: Modern Theme QSS Rules for OptionsDialog Option B
 - Modify `src/gui/moderntheme.cpp`: add rules for `QFrame#modernSettingsTopBar`, `QFrame#modernSettingsSubBar`, `QPushButton[modernSubTab="true"]`, `QPushButton[modernSubTab="true"][modernSubTabActive="true"]`, and `QGroupBox[modernNestedGroup="true"]`.
 - Update `test/testmoderntheme.cpp` to assert the new selectors exist in `buildStyleSheet()`.
 
-### Task 2: Implement Option B Navigation, Live Search & Flat Sections in `OptionsDialog`
+### Task 2: Implement Option B Navigation, Live Search & Flat Sections in OptionsDialog
+
 - Modify `src/gui/optionsdialog.h` and `src/gui/optionsdialog.cpp`:
   - Add `setupModernLayout()`, `syncModernNavigation(int tabIndex)`, `selectModernCategory(int categoryIndex)`, and `filterModernSettings(const QString &query)`.
   - Hook `changePage()` to call `syncModernNavigation()`.
@@ -22,5 +22,6 @@
   - Strip `QScrollArea` frames and tag nested `QGroupBox`es with `modernNestedGroup="true"`.
 
 ### Task 3: Local Build & Unit Tests
+
 - Run `cmake --build build -j"$(nproc)" && QT_QPA_PLATFORM=offscreen cmake --build build --target check && git diff --check` (expect 28/28 passed).
 - Keep all changes local until user asks to push/build Windows.
