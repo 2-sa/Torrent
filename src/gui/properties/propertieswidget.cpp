@@ -954,10 +954,16 @@ void PropertiesWidget::setupModernGeneralLayout()
     infoGrid->setHorizontalSpacing(12);
     infoGrid->setVerticalSpacing(6);
 
-    const auto addPair = [infoGrid, &styleHeading, &styleValue](const int row, const int colPair, QLabel *k, QLabel *v)
+    const Qt::Alignment valueAlign = (layoutDirection() == Qt::RightToLeft)
+        ? (Qt::AlignRight | Qt::AlignAbsolute | Qt::AlignVCenter)
+        : (Qt::AlignLeft | Qt::AlignAbsolute | Qt::AlignVCenter);
+
+    const auto addPair = [infoGrid, &styleHeading, valueAlign](const int row, const int colPair, QLabel *k, QLabel *v)
     {
         styleHeading(k);
-        styleValue(v);
+        k->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
+        v->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        v->setAlignment(valueAlign);
         const int baseCol = colPair * 3;
         infoGrid->addWidget(k, row, baseCol);
         infoGrid->addWidget(v, row, baseCol + 1);
@@ -965,7 +971,7 @@ void PropertiesWidget::setupModernGeneralLayout()
 
     m_ui->labelSavePathVal->setFont(monoFont);
     m_ui->labelSavePathVal->setLayoutDirection(Qt::LeftToRight);
-    m_ui->labelSavePathVal->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    m_ui->labelSavePathVal->setAlignment(valueAlign);
     m_ui->labelSavePathVal->setWordWrap(false);
     m_ui->labelSavePathVal->setMinimumWidth(0);
     m_ui->labelSavePathVal->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
@@ -973,14 +979,16 @@ void PropertiesWidget::setupModernGeneralLayout()
     m_ui->scrollArea->viewport()->installEventFilter(this);
     styleHeading(m_ui->labelSavePath);
     m_ui->labelSavePath->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+    m_ui->labelSavePath->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
+    m_ui->labelSavePathVal->setAlignment(valueAlign);
     // Full-width row so the path stays on one line whenever it fits.
     infoGrid->addWidget(m_ui->labelSavePath, 0, 0);
     infoGrid->addWidget(m_ui->labelSavePathVal, 0, 1, 1, 4);
 
-    const auto keepValueOrder = [](QLabel *lbl)
+    const auto keepValueOrder = [valueAlign](QLabel *lbl)
     {
         lbl->setLayoutDirection(Qt::LeftToRight);
-        lbl->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+        lbl->setAlignment(valueAlign);
     };
     addPair(1, 0, m_ui->labelTotalSize, m_ui->labelTotalSizeVal);
     addPair(1, 1, m_ui->labelTotalPieces, m_ui->labelTotalPiecesVal);
@@ -990,6 +998,10 @@ void PropertiesWidget::setupModernGeneralLayout()
     addPair(3, 1, m_ui->labelUpLimit, m_ui->labelUpLimitVal);
     keepValueOrder(m_ui->labelTotalSizeVal);
     keepValueOrder(m_ui->labelTotalPiecesVal);
+    keepValueOrder(m_ui->labelAddedOnVal);
+    keepValueOrder(m_ui->labelCompletedOnVal);
+    keepValueOrder(m_ui->labelDlLimitVal);
+    keepValueOrder(m_ui->labelUpLimitVal);
     infoGrid->setColumnMinimumWidth(2, 24);
     infoGrid->setColumnStretch(1, 1);
     infoGrid->setColumnStretch(4, 1);
