@@ -4,11 +4,13 @@
 **Selected Approach:** Option B — 4 top primary categories + sub-tab pill strip + live search, approved via interactive mockup (`options_dialog_mockups.html`).
 
 ## Intent & Goals
+
 - Replace the cramped vertical sidebar in `OptionsDialog` with a clean top 4-category navigation bar + sub-tab strip + live search input so content gets full dialog width.
 - Eliminate nested `QGroupBox` borders and `QScrollArea` outer frames across all 9 settings pages.
 - Keep `src/gui/optionsdialog.ui` and all `.ts` translation files 100% untouched for conflict-free upstream merges.
 
 ## Structure
+
 - **Primary Categories (Row 1 + Search)**:
   1. App (`TAB_UI`, `TAB_DOWNLOADS`)
   2. Network (`TAB_SPEED`, `TAB_CONNECTION`, `TAB_BITTORRENT`)

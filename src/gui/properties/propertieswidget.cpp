@@ -805,7 +805,7 @@ void PropertiesWidget::setupModernGeneralLayout()
     metricsLayout->setContentsMargins(0, 10, 0, 10);
     metricsLayout->setSpacing(20);
 
-    const auto addMetricColumn = [metricsFrame, metricsLayout, &styleHeading, &styleValue](
+    const auto addMetricColumn = [metricsLayout, &styleHeading, &styleValue](
         QLabel *caption, QLabel *primaryVal, const char *primaryProp, QLabel *sub1, QLabel *sub2 = nullptr)
     {
         auto *col = new QVBoxLayout;

@@ -1335,10 +1335,25 @@ QComboBox::drop-down {
                 update();
             }
 
+            void mousePressEvent(QMouseEvent *event) override
+            {
+                if (event->button() == Qt::LeftButton)
+                {
+                    event->accept();
+                }
+                else
+                {
+                    QWidget::mousePressEvent(event);
+                }
+            }
+
             void mouseReleaseEvent(QMouseEvent *event) override
             {
-                if ((event->button() == Qt::LeftButton) && m_box->isEnabled() && m_box->isCheckable())
+                if ((event->button() == Qt::LeftButton) && rect().contains(event->pos())
+                    && m_box->isEnabled() && m_box->isCheckable())
+                {
                     m_box->setChecked(!m_box->isChecked());
+                }
                 update();
             }
 

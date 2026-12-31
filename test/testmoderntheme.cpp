@@ -156,9 +156,9 @@ private slots:
         box->setChecked(true);
         layout->addWidget(box);
 
-        const auto accent = ModernTheme::accentById(u"blurple"_s);
-        root.setPalette(ModernTheme::buildPalette(true, accent));
-        root.setStyleSheet(ModernTheme::buildStyleSheet(true, accent, false));
+        const auto accentSpec = ModernTheme::accentById(u"blurple"_s);
+        root.setPalette(ModernTheme::buildPalette(true, accentSpec));
+        root.setStyleSheet(ModernTheme::buildStyleSheet(true, accentSpec, false));
         ModernTheme::installRtlGroupBoxFix(&root);
 
         root.resize(420, 140);
@@ -181,23 +181,32 @@ private slots:
             for (int x = boxRect.left() + 8; x < (boxRect.right() - 4) && x < image.width(); ++x)
             {
                 const QColor pixel = image.pixelColor(x, y);
-                const bool accent = (pixel.blue() > 160) && (pixel.red() < 140) && (pixel.green() < 160);
-                if (accent)
+                const bool accentPixel = (pixel.blue() > 160) && (pixel.red() < 140) && (pixel.green() < 160);
+                if (accentPixel)
                 {
                     checkX = qMax(checkX, x);
                     leftAccentX = qMin(leftAccentX, x);
                 }
-                if (!accent && (pixel.lightness() > 90))
+                if (!accentPixel && (pixel.lightness() > 90))
                     titleMinX = qMin(titleMinX, x);
             }
         }
-
-        QGuiApplication::setLayoutDirection(previous);
 
         QVERIFY2(checkX > boxRect.center().x(), "RTL group checkbox stayed on the left");
         QVERIFY2(leftAccentX > boxRect.center().x(), "RTL group box still paints a checkbox on the left");
         QVERIFY2(titleMinX > (boxRect.left() + 80), "RTL group title stayed on the left");
         QVERIFY2((checkX - titleMinX) < 220, "RTL group title is far from its checkbox");
+
+        QWidget *header = root.findChild<QWidget *>(u"rtlGroupBoxHeader"_s);
+        QVERIFY(header);
+        QVERIFY(header->isVisible());
+        QVERIFY(box->isChecked());
+        QTest::mouseClick(header, Qt::LeftButton, Qt::NoModifier, header->rect().center());
+        QVERIFY(!box->isChecked());
+        QTest::mouseClick(header, Qt::LeftButton, Qt::NoModifier, header->rect().center());
+        QVERIFY(box->isChecked());
+
+        QGuiApplication::setLayoutDirection(previous);
     }
 
     void testRtlPlainGroupBoxKeepsTitleOnTheRight() const
