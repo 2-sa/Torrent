@@ -32,7 +32,9 @@
 #include <QClipboard>
 #include <QDateTime>
 #include <QDebug>
+#include <QEvent>
 #include <QFontDatabase>
+#include <QFontMetrics>
 #include <QFuture>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -72,6 +74,45 @@
 #include "proptabbar.h"
 #include "speedwidget.h"
 #include "ui_propertieswidget.h"
+
+namespace
+{
+    QString wrappedSavePath(const QString &path, const int width, const QFontMetrics &metrics)
+    {
+        if (path.isEmpty() || (width <= 0) || (metrics.horizontalAdvance(path) <= width))
+            return path;
+
+        QStringList lines;
+        QString line;
+        QString chunk;
+        const auto flushChunk = [&]()
+        {
+            if (chunk.isEmpty())
+                return;
+            if (line.isEmpty() || (metrics.horizontalAdvance(line + chunk) <= width))
+            {
+                line += chunk;
+            }
+            else
+            {
+                lines.append(line);
+                line = chunk;
+            }
+            chunk.clear();
+        };
+
+        for (const QChar ch : path)
+        {
+            chunk += ch;
+            if ((ch == u'\\') || (ch == u'/'))
+                flushChunk();
+        }
+        flushChunk();
+        if (!line.isEmpty())
+            lines.append(line);
+        return lines.join(u'\n');
+    }
+}
 
 PropertiesWidget::PropertiesWidget(QWidget *parent)
     : QWidget(parent)
@@ -176,6 +217,8 @@ PropertiesWidget::PropertiesWidget(QWidget *parent)
     if (modernTheme)
     {
         m_ui->scrollArea->setFrameShape(QFrame::NoFrame);
+        m_ui->scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        m_ui->scrollArea->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         m_trackerList->setFrameShape(QFrame::NoFrame);
         m_peerList->setFrameShape(QFrame::NoFrame);
         m_ui->listWebSeeds->setFrameShape(QFrame::NoFrame);
@@ -283,7 +326,9 @@ void PropertiesWidget::setVisibility(const bool visible)
 void PropertiesWidget::clear()
 {
     qDebug("Clearing torrent properties");
+    m_savePath.clear();
     m_ui->labelSavePathVal->clear();
+    m_ui->labelSavePathVal->setToolTip({});
     m_ui->labelCreatedOnVal->clear();
     m_ui->labelTotalPiecesVal->clear();
     m_ui->labelPrivateVal->clear();
@@ -357,7 +402,39 @@ bool PropertiesWidget::isPanelExpanded() const
 void PropertiesWidget::updateSavePath(BitTorrent::Torrent *const torrent)
 {
     if (torrent == m_torrent)
-        m_ui->labelSavePathVal->setText(m_torrent->savePath().toString());
+    {
+        m_savePath = m_torrent->savePath().toString();
+        updateSavePathLabel();
+    }
+}
+
+void PropertiesWidget::updateSavePathLabel()
+{
+    if (m_updatingSavePathLabel)
+        return;
+
+    m_updatingSavePathLabel = true;
+    const int captionWidth = m_ui->labelSavePath->sizeHint().width();
+    const int available = m_ui->scrollArea->viewport()->width() - captionWidth - 48;
+    if (available > 0)
+        m_ui->labelSavePathVal->setMaximumWidth(available);
+    const int labelWidth = m_ui->labelSavePathVal->contentsRect().width();
+    const int width = (available > 0)
+        ? ((labelWidth > 0) ? qMin(labelWidth, available) : available)
+        : labelWidth;
+    m_ui->labelSavePathVal->setText(wrappedSavePath(m_savePath, width, m_ui->labelSavePathVal->fontMetrics()));
+    m_ui->labelSavePathVal->setToolTip(m_savePath);
+    m_updatingSavePathLabel = false;
+}
+
+bool PropertiesWidget::eventFilter(QObject *watched, QEvent *event)
+{
+    if ((event->type() == QEvent::Resize)
+        && ((watched == m_ui->labelSavePathVal) || (watched == m_ui->scrollArea->viewport())))
+    {
+        updateSavePathLabel();
+    }
+    return QWidget::eventFilter(watched, event);
 }
 
 void PropertiesWidget::showContentFilterContextMenu()
@@ -887,13 +964,32 @@ void PropertiesWidget::setupModernGeneralLayout()
     };
 
     m_ui->labelSavePathVal->setFont(monoFont);
-    addPair(0, 0, m_ui->labelSavePath, m_ui->labelSavePathVal);
-    addPair(0, 1, m_ui->labelTotalSize, m_ui->labelTotalSizeVal);
-    addPair(1, 0, m_ui->labelTotalPieces, m_ui->labelTotalPiecesVal);
-    addPair(1, 1, m_ui->labelAddedOn, m_ui->labelAddedOnVal);
-    addPair(2, 0, m_ui->labelCompletedOn, m_ui->labelCompletedOnVal);
-    addPair(2, 1, m_ui->labelDlLimit, m_ui->labelDlLimitVal);
-    addPair(3, 0, m_ui->labelUpLimit, m_ui->labelUpLimitVal);
+    m_ui->labelSavePathVal->setLayoutDirection(Qt::LeftToRight);
+    m_ui->labelSavePathVal->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    m_ui->labelSavePathVal->setWordWrap(false);
+    m_ui->labelSavePathVal->setMinimumWidth(0);
+    m_ui->labelSavePathVal->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    m_ui->labelSavePathVal->installEventFilter(this);
+    m_ui->scrollArea->viewport()->installEventFilter(this);
+    styleHeading(m_ui->labelSavePath);
+    m_ui->labelSavePath->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+    // Full-width row so the path stays on one line whenever it fits.
+    infoGrid->addWidget(m_ui->labelSavePath, 0, 0);
+    infoGrid->addWidget(m_ui->labelSavePathVal, 0, 1, 1, 4);
+
+    const auto keepValueOrder = [](QLabel *lbl)
+    {
+        lbl->setLayoutDirection(Qt::LeftToRight);
+        lbl->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+    };
+    addPair(1, 0, m_ui->labelTotalSize, m_ui->labelTotalSizeVal);
+    addPair(1, 1, m_ui->labelTotalPieces, m_ui->labelTotalPiecesVal);
+    addPair(2, 0, m_ui->labelAddedOn, m_ui->labelAddedOnVal);
+    addPair(2, 1, m_ui->labelCompletedOn, m_ui->labelCompletedOnVal);
+    addPair(3, 0, m_ui->labelDlLimit, m_ui->labelDlLimitVal);
+    addPair(3, 1, m_ui->labelUpLimit, m_ui->labelUpLimitVal);
+    keepValueOrder(m_ui->labelTotalSizeVal);
+    keepValueOrder(m_ui->labelTotalPiecesVal);
     infoGrid->setColumnMinimumWidth(2, 24);
     infoGrid->setColumnStretch(1, 1);
     infoGrid->setColumnStretch(4, 1);

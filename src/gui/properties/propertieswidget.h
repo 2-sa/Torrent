@@ -39,6 +39,9 @@ class QFrame;
 class QPushButton;
 class QTreeView;
 
+class QEvent;
+class QObject;
+
 class DownloadedPiecesBar;
 class LineEdit;
 class PeerListWidget;
@@ -111,6 +114,8 @@ private:
     void setContentFilterPattern();
     void setupModernGeneralLayout();
     void updateDetailsVisibility();
+    void updateSavePathLabel();
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
     Ui::PropertiesWidget *m_ui = nullptr;
     BitTorrent::Torrent *m_torrent = nullptr;
@@ -125,6 +130,8 @@ private:
     QFrame *m_tabFrame = nullptr;
     LineEdit *m_contentFilterLine = nullptr;
     int m_handleWidth = -1;
+    QString m_savePath;
+    bool m_updatingSavePathLabel = false;
 
     SettingValue<FilterPatternFormat> m_storeFilterPatternFormat;
 };
