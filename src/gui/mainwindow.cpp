@@ -46,6 +46,7 @@
 #include <QFileDialog>
 #include <QFileSystemWatcher>
 #include <QFrame>
+#include <QGuiApplication>
 #include <QLabel>
 #include <QMenu>
 #include <QMessageBox>
@@ -941,6 +942,19 @@ void MainWindow::loadSettings()
     {
         m_posInitialized = true;
     }
+    else if (UIThemeManager::instance()->isModernThemeActive())
+    {
+        QSize target(1180, 740);
+        if (const QScreen *scr = QGuiApplication::primaryScreen())
+        {
+            const QRect avail = scr->availableGeometry();
+            target.setWidth(qMin(target.width(), qMax(640, avail.width() - 16)));
+            target.setHeight(qMin(target.height(), qMax(480, avail.height() - 16)));
+        }
+        resize(target);
+    }
+
+    Utils::Gui::constrainToScreen(this);
 }
 
 void MainWindow::desktopNotificationClicked()
@@ -1194,7 +1208,9 @@ void MainWindow::showEvent(QShowEvent *e)
                 if (m_hSplitter && m_propertiesWidget->isPanelExpanded())
                 {
                     const QList<int> sizes = m_hSplitter->sizes();
-                    if ((sizes.size() != 2) || (sizes.last() < 140))
+                    const bool panelTooSmall = (sizes.size() != 2) || (sizes.last() < 140);
+                    const bool listTooSmall = (sizes.size() == 2) && (sizes.first() < 180);
+                    if (panelTooSmall || listTooSmall)
                     {
                         const int panelHeight = 260;
                         const int listHeight = qMax(300, height() - panelHeight);
@@ -1214,6 +1230,8 @@ void MainWindow::showEvent(QShowEvent *e)
             move(Utils::Gui::screenCenter(this));
             m_posInitialized = true;
         }
+
+        Utils::Gui::constrainToScreen(this);
     }
     else
     {
@@ -1474,7 +1492,10 @@ void MainWindow::showFiltersSidebar(const bool show)
         // according to the relative weight of the sizes.
         m_splitter->setStretchFactor(0, 0);
         m_splitter->setStretchFactor(1, 1);
-        m_splitter->setSizes({Preferences::instance()->getFiltersSidebarWidth()});
+        int sidebarWidth = Preferences::instance()->getFiltersSidebarWidth();
+        if (UIThemeManager::instance()->isModernThemeActive() && (sidebarWidth < 176))
+            sidebarWidth = 200;
+        m_splitter->setSizes({sidebarWidth});
     }
     else if (!show && m_transferListFiltersWidget)
     {

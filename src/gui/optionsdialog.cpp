@@ -48,6 +48,7 @@
 #include <QFileDialog>
 #include <QFormLayout>
 #include <QFrame>
+#include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -1741,6 +1742,9 @@ void OptionsDialog::showEvent(QShowEvent *e)
     QDialog::showEvent(e);
 
     loadSplitterState();
+    if (m_modernLayoutActive)
+        fitProxyCredentialLayout();
+    Utils::Gui::constrainToScreen(this);
 }
 
 void OptionsDialog::saveOptions() const
@@ -2475,7 +2479,9 @@ namespace
 
     bool groupBoxMatchesQuery(const QGroupBox *box, const QString &query)
     {
-        if (box->title().contains(query, Qt::CaseInsensitive))
+        const QString savedTitle = box->property("_rtlSavedTitle").toString();
+        const QString title = savedTitle.isEmpty() ? box->title() : savedTitle;
+        if (title.contains(query, Qt::CaseInsensitive))
             return true;
 
         for (const QLabel *lbl : box->findChildren<QLabel *>())
@@ -2490,11 +2496,50 @@ namespace
         }
         for (const QGroupBox *childBox : box->findChildren<QGroupBox *>())
         {
-            if (childBox->title().contains(query, Qt::CaseInsensitive))
+            const QString savedChildTitle = childBox->property("_rtlSavedTitle").toString();
+            const QString childTitle = savedChildTitle.isEmpty() ? childBox->title() : savedChildTitle;
+            if (childTitle.contains(query, Qt::CaseInsensitive))
                 return true;
         }
         return false;
     }
+}
+
+void OptionsDialog::fitProxyCredentialLayout()
+{
+    // Pack credential labels against their fields. A stretched grid otherwise
+    // centers the labels and pushes the fields to the far edge.
+    if (m_ui->textProxyUsername)
+        m_ui->textProxyUsername->setFixedWidth(280);
+    if (m_ui->textProxyPassword)
+        m_ui->textProxyPassword->setFixedWidth(280);
+
+    const auto fitProxyLabel = [](QLabel *label)
+    {
+        if (!label)
+            return;
+        label->setAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+        label->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Preferred);
+        label->setFixedWidth(label->fontMetrics().horizontalAdvance(label->text()) + 8);
+    };
+    fitProxyLabel(m_ui->lblProxyUsername);
+    fitProxyLabel(m_ui->lblProxyPassword);
+
+    if (!m_ui->gridLayout_12)
+        return;
+
+    m_ui->gridLayout_12->setHorizontalSpacing(10);
+    m_ui->gridLayout_12->setColumnStretch(0, 0);
+    m_ui->gridLayout_12->setColumnStretch(1, 0);
+    m_ui->gridLayout_12->setAlignment(Qt::AlignLeading | Qt::AlignTop);
+    if (m_ui->lblProxyUsername)
+        m_ui->gridLayout_12->setAlignment(m_ui->lblProxyUsername, Qt::AlignLeading | Qt::AlignVCenter);
+    if (m_ui->lblProxyPassword)
+        m_ui->gridLayout_12->setAlignment(m_ui->lblProxyPassword, Qt::AlignLeading | Qt::AlignVCenter);
+    if (m_ui->textProxyUsername)
+        m_ui->gridLayout_12->setAlignment(m_ui->textProxyUsername, Qt::AlignLeading | Qt::AlignVCenter);
+    if (m_ui->textProxyPassword)
+        m_ui->gridLayout_12->setAlignment(m_ui->textProxyPassword, Qt::AlignLeading | Qt::AlignVCenter);
 }
 
 void OptionsDialog::setupModernLayout()
@@ -2618,6 +2663,25 @@ void OptionsDialog::setupModernLayout()
                 le->setMaximumWidth(340);
             if (le->minimumWidth() < 180)
                 le->setMinimumWidth(200);
+            le->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+        }
+
+        for (QCheckBox *cb : page->findChildren<QCheckBox *>())
+        {
+            cb->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+        }
+        for (QRadioButton *rb : page->findChildren<QRadioButton *>())
+        {
+            rb->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+        }
+
+        for (QGridLayout *grid : page->findChildren<QGridLayout *>())
+        {
+            grid->setHorizontalSpacing(10);
+            for (int col = 0; col < grid->columnCount(); ++col)
+                grid->setColumnStretch(col, 0);
+            if (grid->columnCount() > 0)
+                grid->setColumnStretch(grid->columnCount() - 1, 1);
         }
 
         for (QPushButton *pb : page->findChildren<QPushButton *>())
@@ -2636,6 +2700,9 @@ void OptionsDialog::setupModernLayout()
                     ? (lbl->alignment() & Qt::AlignVertical_Mask)
                     : Qt::AlignVCenter;
                 lbl->setAlignment(Qt::AlignLeading | vAlign);
+                if (lbl->wordWrap())
+                    continue;
+                lbl->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Preferred);
             }
         }
 
@@ -2746,7 +2813,11 @@ void OptionsDialog::setupModernLayout()
     }
 #endif
 
-    // Ensure checkable QGroupBox indicators render on the leading (right) edge in RTL
+    if (m_ui->textProxyIP)
+        m_ui->textProxyIP->setFixedWidth(240);
+    fitProxyCredentialLayout();
+
+    // Ensure QGroupBox titles and indicators render on the leading edge in RTL
     ModernTheme::installRtlGroupBoxFix(this);
 
     // Row 1: Primary 4 categories + live search input

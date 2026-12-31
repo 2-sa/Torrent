@@ -36,6 +36,7 @@
 #include <QFuture>
 #include <QGridLayout>
 #include <QHBoxLayout>
+#include <QHeaderView>
 #include <QListWidgetItem>
 #include <QMenu>
 #include <QMessageBox>
@@ -60,6 +61,7 @@
 #include "gui/filterpatternformatmenu.h"
 #include "gui/lineedit.h"
 #include "gui/moderntheme.h"
+#include "gui/torrentcontentwidget.h"
 #include "gui/trackerlist/trackerlistwidget.h"
 #include "gui/uithememanager.h"
 #include "gui/utils.h"
@@ -432,6 +434,14 @@ void PropertiesWidget::readSettings()
     const int currentTab = pref->getPropCurTab();
     const bool visible = pref->getPropVisible();
     m_ui->filesList->header()->restoreState(pref->getPropFileListState());
+    if (UIThemeManager::instance()->isModernThemeActive())
+    {
+        QHeaderView *fileHeader = m_ui->filesList->header();
+        fileHeader->setStretchLastSection(false);
+        if (m_ui->filesList->columnWidth(TorrentContentWidget::Name) < 220)
+            m_ui->filesList->setColumnWidth(TorrentContentWidget::Name, 280);
+        fileHeader->setSectionResizeMode(TorrentContentWidget::Name, QHeaderView::Stretch);
+    }
     if (visible)
     {
         m_tabBar->setCurrentIndex(currentTab);

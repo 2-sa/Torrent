@@ -40,6 +40,7 @@
 #include <QMessageBox>
 #include <QMimeData>
 #include <QRegularExpression>
+#include <QResizeEvent>
 #include <QSet>
 #include <QShortcut>
 #include <QWheelEvent>
@@ -215,7 +216,12 @@ TransferListWidget::TransferListWidget(IGUIApplication *app, QWidget *parent)
     header()->setContextMenuPolicy(Qt::CustomContextMenu);
     connect(header(), &QWidget::customContextMenuRequested, this, &TransferListWidget::displayColumnHeaderMenu);
     connect(header(), &QHeaderView::sectionMoved, this, &TransferListWidget::saveSettings);
-    connect(header(), &QHeaderView::sectionResized, this, &TransferListWidget::saveSettings);
+    connect(header(), &QHeaderView::sectionResized, this, [this](const int index, const int, const int newSize)
+    {
+        if (!m_fittingColumns && (index >= 0) && (index < m_modernPreferredWidths.size()))
+            m_modernPreferredWidths[index] = newSize;
+        saveSettings();
+    });
     connect(header(), &QHeaderView::sortIndicatorChanged, this, &TransferListWidget::saveSettings);
 
     const auto *editHotkey = new QShortcut(Qt::Key_F2, this, nullptr, nullptr, Qt::WidgetShortcut);
@@ -1407,7 +1413,129 @@ void TransferListWidget::applyStatusFilter(const int filterIndex)
 
 void TransferListWidget::saveSettings()
 {
+    if (m_fittingColumns)
+        return;
+
+    if (m_modernPreferredWidths.size() == header()->count())
+    {
+        m_fittingColumns = true;
+        for (int i = 0; i < m_modernPreferredWidths.size(); ++i)
+        {
+            if (!isColumnHidden(i) && (m_modernPreferredWidths.at(i) > 0))
+                setColumnWidth(i, m_modernPreferredWidths.at(i));
+        }
+        Preferences::instance()->setTransHeaderState(header()->saveState());
+        m_fittingColumns = false;
+        fitModernColumns();
+        return;
+    }
+
     Preferences::instance()->setTransHeaderState(header()->saveState());
+}
+
+void TransferListWidget::resizeEvent(QResizeEvent *event)
+{
+    QTreeView::resizeEvent(event);
+    fitModernColumns();
+}
+
+void TransferListWidget::fitModernColumns()
+{
+    if (m_fittingColumns || !UIThemeManager::instance()->isModernThemeActive())
+        return;
+
+    const int avail = viewport()->width();
+    if (avail <= 0)
+        return;
+
+    const auto readableWidth = [this](const int column) -> int
+    {
+        const QString text = model()->headerData(column, Qt::Horizontal, Qt::DisplayRole).toString();
+        int width = qMax(48, header()->fontMetrics().horizontalAdvance(text) + 28);
+        // Name can be arbitrarily long. Other columns should still fit their values.
+        if ((column != TransferListModel::TR_NAME) && (model()->rowCount() > 0))
+            width = qMax(width, sizeHintForColumn(column));
+        return width;
+    };
+
+    if (m_modernPreferredWidths.size() != header()->count())
+    {
+        m_modernPreferredWidths.clear();
+        for (int i = 0; i < header()->count(); ++i)
+            m_modernPreferredWidths.append(qMax(columnWidth(i), readableWidth(i)));
+    }
+
+    const auto visibleTotal = [this]() -> int
+    {
+        int total = 0;
+        for (int i = 0; i < header()->count(); ++i)
+        {
+            if (!isColumnHidden(i))
+                total += qMax(columnWidth(i), 1);
+        }
+        return total;
+    };
+
+    m_fittingColumns = true;
+    for (int i = 0; i < header()->count(); ++i)
+    {
+        if (isColumnHidden(i))
+            continue;
+        const int width = qMax(m_modernPreferredWidths.at(i), readableWidth(i));
+        setColumnWidth(i, width);
+        m_modernPreferredWidths[i] = width;
+    }
+
+    // Compact windows cannot show every default column with a readable header.
+    // Hide the secondary ones once so Name through Up Speed stay visible.
+    if (!m_modernSecondaryAdjusted && isVisible() && (avail >= 500) && (visibleTotal() > avail))
+    {
+        const TransferListModel::Column secondary[] = {
+            TransferListModel::TR_AVAILABILITY,
+            TransferListModel::TR_TAGS,
+            TransferListModel::TR_CATEGORY,
+            TransferListModel::TR_RATIO,
+            TransferListModel::TR_ETA
+        };
+        for (const TransferListModel::Column column : secondary)
+        {
+            if (visibleTotal() <= avail)
+                break;
+            if (!isColumnHidden(column))
+                setColumnHidden(column, true);
+        }
+        m_modernSecondaryAdjusted = true;
+    }
+
+    int overflow = visibleTotal() - avail;
+    if (overflow > 0)
+    {
+        if (!isColumnHidden(TransferListModel::TR_NAME))
+        {
+            const int nameMin = qMax(140, readableWidth(TransferListModel::TR_NAME));
+            const int nameWidth = columnWidth(TransferListModel::TR_NAME);
+            const int nameShrink = qMin(overflow, qMax(0, nameWidth - nameMin));
+            if (nameShrink > 0)
+            {
+                setColumnWidth(TransferListModel::TR_NAME, nameWidth - nameShrink);
+                overflow -= nameShrink;
+            }
+        }
+
+        for (int i = 0; (i < header()->count()) && (overflow > 0); ++i)
+        {
+            if (isColumnHidden(i) || (i == TransferListModel::TR_NAME))
+                continue;
+
+            const int current = columnWidth(i);
+            const int shrink = qMin(overflow, qMax(0, current - readableWidth(i)));
+            if (shrink <= 0)
+                continue;
+            setColumnWidth(i, current - shrink);
+            overflow -= shrink;
+        }
+    }
+    m_fittingColumns = false;
 }
 
 bool TransferListWidget::loadSettings()

@@ -50,6 +50,7 @@ namespace Utils::Gui
     QSize largeIconSize(const QWidget *widget = nullptr);
 
     QPoint screenCenter(const QWidget *w);
+    void constrainToScreen(QWidget *window);
 
     void openPath(const Path &path);
     void openFolderSelect(const Path &path);

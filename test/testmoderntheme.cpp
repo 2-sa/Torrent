@@ -17,10 +17,13 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
  */
 
+#include <QGroupBox>
+#include <QGuiApplication>
 #include <QImage>
 #include <QPainter>
 #include <QStyleOptionViewItem>
 #include <QTest>
+#include <QVBoxLayout>
 
 #include "gui/moderntheme.h"
 #include "gui/progressbarpainter.h"
@@ -89,6 +92,19 @@ private slots:
         QVERIFY(qss.contains(u"modernSubTab"_s));
         QVERIFY(!qss.contains(u"@DANGER@"_s));
         QVERIFY(!qss.contains(u"@OK@"_s));
+        QVERIFY(qss.contains(u"subcontrol-position: top left;"_s));
+    }
+
+    void testStyleSheetMirrorsGroupTitlesInRtl() const
+    {
+        const auto accent = ModernTheme::accentById(u"blurple"_s);
+        const Qt::LayoutDirection previous = QGuiApplication::layoutDirection();
+        QGuiApplication::setLayoutDirection(Qt::RightToLeft);
+        const QString qss = ModernTheme::buildStyleSheet(true, accent, false);
+        QGuiApplication::setLayoutDirection(previous);
+
+        QVERIFY(qss.contains(u"subcontrol-position: top right;"_s));
+        QVERIFY(qss.contains(u"subcontrol-position: center left;"_s));
     }
 
     void testAllNineMonochromeIconsLoad() const
@@ -126,6 +142,110 @@ private slots:
             const QPixmap pm = icon.pixmap(16, 16);
             QVERIFY2(!pm.isNull(), qPrintable(u"Control pixmap null for: "_s + name));
         }
+    }
+
+    void testRtlCheckableGroupBoxKeepsTitleBesideIndicator() const
+    {
+        const Qt::LayoutDirection previous = QGuiApplication::layoutDirection();
+        QGuiApplication::setLayoutDirection(Qt::RightToLeft);
+
+        QWidget root;
+        auto *layout = new QVBoxLayout(&root);
+        auto *box = new QGroupBox(u"I2P experimental"_s, &root);
+        box->setCheckable(true);
+        box->setChecked(true);
+        layout->addWidget(box);
+
+        const auto accent = ModernTheme::accentById(u"blurple"_s);
+        root.setPalette(ModernTheme::buildPalette(true, accent));
+        root.setStyleSheet(ModernTheme::buildStyleSheet(true, accent, false));
+        ModernTheme::installRtlGroupBoxFix(&root);
+
+        root.resize(420, 140);
+        root.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&root));
+        QTest::qWait(50);
+        QVERIFY(box->title().isEmpty());
+        QCOMPARE(box->property("_rtlSavedTitle").toString(), u"I2P experimental"_s);
+
+        const QImage image = root.grab().toImage();
+        QVERIFY(!image.isNull());
+
+        const QRect boxRect = box->geometry();
+        int checkX = -1;
+        int titleMinX = image.width();
+        int leftAccentX = image.width();
+        const int headerBottom = boxRect.top() + 24;
+        for (int y = boxRect.top(); y < headerBottom && y < image.height(); ++y)
+        {
+            for (int x = boxRect.left() + 8; x < (boxRect.right() - 4) && x < image.width(); ++x)
+            {
+                const QColor pixel = image.pixelColor(x, y);
+                const bool accent = (pixel.blue() > 160) && (pixel.red() < 140) && (pixel.green() < 160);
+                if (accent)
+                {
+                    checkX = qMax(checkX, x);
+                    leftAccentX = qMin(leftAccentX, x);
+                }
+                if (!accent && (pixel.lightness() > 90))
+                    titleMinX = qMin(titleMinX, x);
+            }
+        }
+
+        QGuiApplication::setLayoutDirection(previous);
+
+        QVERIFY2(checkX > boxRect.center().x(), "RTL group checkbox stayed on the left");
+        QVERIFY2(leftAccentX > boxRect.center().x(), "RTL group box still paints a checkbox on the left");
+        QVERIFY2(titleMinX > (boxRect.left() + 80), "RTL group title stayed on the left");
+        QVERIFY2((checkX - titleMinX) < 220, "RTL group title is far from its checkbox");
+    }
+
+    void testRtlPlainGroupBoxKeepsTitleOnTheRight() const
+    {
+        const Qt::LayoutDirection previous = QGuiApplication::layoutDirection();
+        QGuiApplication::setLayoutDirection(Qt::RightToLeft);
+
+        QWidget root;
+        auto *layout = new QVBoxLayout(&root);
+        auto *box = new QGroupBox(u"Proxy Server"_s, &root);
+        layout->addWidget(box);
+
+        const auto accent = ModernTheme::accentById(u"blurple"_s);
+        root.setPalette(ModernTheme::buildPalette(true, accent));
+        root.setStyleSheet(ModernTheme::buildStyleSheet(true, accent, false));
+        ModernTheme::installRtlGroupBoxFix(&root);
+
+        root.resize(420, 140);
+        root.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&root));
+        QTest::qWait(50);
+        QVERIFY(box->title().isEmpty());
+        QCOMPARE(box->property("_rtlSavedTitle").toString(), u"Proxy Server"_s);
+
+        const QImage image = root.grab().toImage();
+        QVERIFY(!image.isNull());
+
+        const QRect boxRect = box->geometry();
+        int titleMinX = image.width();
+        int titleMaxX = -1;
+        const int headerBottom = boxRect.top() + 24;
+        for (int y = boxRect.top(); y < headerBottom && y < image.height(); ++y)
+        {
+            for (int x = boxRect.left() + 8; x < (boxRect.right() - 4) && x < image.width(); ++x)
+            {
+                const QColor pixel = image.pixelColor(x, y);
+                if (pixel.lightness() > 90)
+                {
+                    titleMinX = qMin(titleMinX, x);
+                    titleMaxX = qMax(titleMaxX, x);
+                }
+            }
+        }
+
+        QGuiApplication::setLayoutDirection(previous);
+
+        QVERIFY2(titleMaxX > boxRect.center().x(), "RTL plain group title stayed on the left");
+        QVERIFY2(titleMinX > boxRect.center().x(), "RTL plain group title still paints on the left");
     }
 
     void testProgressBarPainterLtrAndRtl() const

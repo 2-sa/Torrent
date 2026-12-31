@@ -85,6 +85,8 @@ TrackerListWidget::TrackerListWidget(QWidget *parent)
     setItemDelegate(new TrackerListItemDelegate(this));
 
     loadSettings();
+    if (UIThemeManager::instance()->isModernThemeActive() && (columnWidth(TrackerListModel::COL_URL) < 180))
+        setColumnWidth(TrackerListModel::COL_URL, 240);
 
     // Ensure that at least one column is visible at all times
     if (visibleColumnsCount() == 0)

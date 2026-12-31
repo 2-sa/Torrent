@@ -48,6 +48,7 @@
 #include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QScreen>
 #include <QScrollArea>
 #include <QShortcut>
 #include <QSignalBlocker>
@@ -347,6 +348,7 @@ void AddNewTorrentDialog::saveState()
 void AddNewTorrentDialog::showEvent(QShowEvent *event)
 {
     QDialog::showEvent(event);
+    Utils::Gui::constrainToScreen(this);
     if (!Preferences::instance()->isAddNewTorrentDialogTopLevel())
         return;
 
@@ -1240,17 +1242,41 @@ void AddNewTorrentDialog::updateModernDialogSize()
         const int targetW = (stored.isValid() && (stored.width() >= 600)) ? stored.width() : 680;
         const int targetH = (stored.isValid() && (stored.height() >= 460)) ? stored.height() : 520;
         resize(targetW, targetH);
-        return;
+    }
+    else
+    {
+        // Compact height tightly fitted to the active Settings content (zero wasted empty space)
+        if (m_modernSettingsPage && m_modernSettingsPage->layout())
+            m_modernSettingsPage->layout()->activate();
+
+        const int contentH = m_modernSettingsPage ? m_modernSettingsPage->sizeHint().height() : 280;
+        const int chromeH = 84; // top tab bar + footer bar
+        const int targetH = std::clamp(contentH + chromeH, 330, 560);
+        resize(500, targetH);
     }
 
-    // Compact height tightly fitted to the active Settings content (zero wasted empty space)
-    if (m_modernSettingsPage && m_modernSettingsPage->layout())
-        m_modernSettingsPage->layout()->activate();
+    if (const QScreen *scr = screen())
+    {
+        const QRect avail = scr->availableGeometry().adjusted(12, 12, -12, -12);
+        const int clampedW = qMin(width(), avail.width());
+        const int clampedH = qMin(height(), avail.height());
+        if ((clampedW != width()) || (clampedH != height()))
+            resize(clampedW, clampedH);
 
-    const int contentH = m_modernSettingsPage ? m_modernSettingsPage->sizeHint().height() : 280;
-    const int chromeH = 84; // top tab bar + footer bar
-    const int targetH = std::clamp(contentH + chromeH, 330, 560);
-    resize(500, targetH);
+        QRect geo = geometry();
+        if ((geo.x() + geo.width()) > (avail.x() + avail.width()))
+            geo.moveRight(avail.x() + avail.width() - 1);
+        if (geo.x() < avail.x())
+            geo.moveLeft(avail.x());
+        if ((geo.y() + geo.height()) > (avail.y() + avail.height()))
+            geo.moveBottom(avail.y() + avail.height() - 1);
+        if (geo.y() < avail.y())
+            geo.moveTop(avail.y());
+        move(geo.topLeft());
+    }
+
+    if (isVisible())
+        Utils::Gui::constrainToScreen(this);
 }
 
 void AddNewTorrentDialog::updateModernThemeAssets()

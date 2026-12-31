@@ -31,6 +31,7 @@
 
 #include <functional>
 
+#include <QList>
 #include <QtContainerFwd>
 #include <QTreeView>
 
@@ -126,12 +127,14 @@ private:
     void dragMoveEvent(QDragMoveEvent *event) override;
     void dropEvent(QDropEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
     void openPreviewSelectDialog(const BitTorrent::Torrent *torrent);
     bool previewTorrentFile(const BitTorrent::Torrent *torrent, int fileIndex, QWidget *errorParent);
     QModelIndex mapToSource(const QModelIndex &index) const;
     QModelIndexList mapToSource(const QModelIndexList &indexes) const;
     QModelIndex mapFromSource(const QModelIndex &index) const;
     bool loadSettings();
+    void fitModernColumns();
     QList<BitTorrent::Torrent *> getSelectedTorrents() const;
     void askAddTagsForSelection();
     void editTorrentTrackers();
@@ -145,4 +148,7 @@ private:
 
     TransferListModel *m_listModel = nullptr;
     TransferListSortModel *m_sortFilterModel = nullptr;
+    QList<int> m_modernPreferredWidths;
+    bool m_fittingColumns = false;
+    bool m_modernSecondaryAdjusted = false;
 };
